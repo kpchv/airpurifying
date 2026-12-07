@@ -6,7 +6,7 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path
 import sys
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import parse_qsl, unquote, urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 import xml.etree.ElementTree as ET
 
@@ -134,6 +134,9 @@ def validate(root):
             host = href.hostname or ""
             if host in {"amazon.com", "www.amazon.com", "amzn.to"}:
                 affiliate_count += 1
+                tags = [(k, v) for k, v in parse_qsl(href.query, keep_blank_values=True) if k.lower() == "tag"]
+                if href.scheme != "https" or tags != [("tag", "homemag-20")]:
+                    errors.append(f"Unexpected affiliate tag or scheme: {path}")
                 if "sponsored" not in link.get("rel", "").split():
                     errors.append(f"Unqualified affiliate link: {path}")
             if host == "airpurify.ing":
@@ -161,6 +164,13 @@ def validate(root):
     orphan_products = {p for p in graph if p.startswith("/products/")} - reachable
     if orphan_products:
         errors.append(f"Product pages unreachable through HTML links: {len(orphan_products)}")
+    for url in sitemap:
+        if urlsplit(url).path not in reachable:
+            errors.append(f"Indexable page unreachable from home: {url}")
+    atom = "{http://www.w3.org/2005/Atom}"
+    entries = ET.parse(root / "articles/feed.xml").findall(atom + "entry")
+    if not entries or any(e.findtext(atom + "id") not in sitemap for e in entries):
+        errors.append("Article feed has missing or noncanonical entries")
     for entry in json.loads((root / "search-index.json").read_text()):
         if urljoin(DOMAIN, entry["url"]) not in sitemap | catalog_urls:
             errors.append(f"Search index includes a noncanonical URL: {entry['url']}")

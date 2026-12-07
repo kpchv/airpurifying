@@ -13,6 +13,7 @@ This repository contains a static rebuild of the original WordPress site content
 ## Regenerate site
 
 ```bash
+python3 -m pip install -r requirements.txt
 python3 build_site.py
 python3 validate_site.py
 ```

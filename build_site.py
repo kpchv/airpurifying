@@ -4,6 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import nh3
+import xml.etree.ElementTree as ET
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import html
 import json
 import re
@@ -563,7 +567,19 @@ def sanitize_html_content(content: str) -> str:
     cleaned = re.sub(r"<\s*h1(\b[^>]*)>", r"<h2\1>", cleaned, flags=re.I)
     cleaned = re.sub(r"</\s*h1\s*>", "</h2>", cleaned, flags=re.I)
     cleaned = re.sub(r"\s{3,}", " ", cleaned)
-    return cleaned.strip()
+    return nh3.clean(
+        cleaned,
+        tags=set("a abbr article aside b blockquote br caption code col colgroup dd del details div dl dt em figcaption figure h2 h3 h4 h5 h6 hr i img li mark ol p pre section small span strong sub summary sup table tbody td th thead tr u ul".split()),
+        attributes={
+            "*": {"class", "title", "lang", "dir"},
+            "a": {"href"}, "img": {"src", "alt", "width", "height", "loading", "decoding"},
+            "td": {"colspan", "rowspan"}, "th": {"colspan", "rowspan", "scope"},
+            "ol": {"start"}, "li": {"value"},
+        },
+        clean_content_tags={"script", "style", "template", "iframe", "object", "svg", "math", "noscript"},
+        url_schemes={"http", "https", "mailto", "tel"},
+        link_rel="noopener",
+    ).strip()
 
 
 def fallback_image_alt(source_url: str, fallback: str = "Air purifier image") -> str:
@@ -613,12 +629,7 @@ def ensure_image_alt_attributes(content: str, fallback_alt: str = "") -> str:
 
 
 def is_amazon_host(hostname: str) -> bool:
-    host = (hostname or "").strip().lower()
-    if not host:
-        return False
-    if host == "amzn.to" or host.endswith(".amzn.to"):
-        return True
-    return bool(re.search(r"(^|\.)amazon\.[a-z.]+$", host))
+    return (hostname or "").lower() in {"amazon.com", "www.amazon.com", "amzn.to"}
 
 
 def affiliateize_url(url: str) -> str:
@@ -1060,7 +1071,7 @@ def normalize_external_url(url: str) -> str:
 
 def external_http_url(url: str) -> str:
     value = affiliateize_url(normalize_external_url(url))
-    if re.match(r"^https?://", value, flags=re.I):
+    if value.startswith("https://") and is_amazon_host(urlsplit(value).netloc):
         return value
     return ""
 
@@ -1076,6 +1087,10 @@ def absolute_url(url: str) -> str:
     if value.startswith("/"):
         return f"{DOMAIN}{value}"
     return f"{DOMAIN}/{value.lstrip('/')}"
+
+
+def script_safe_json(obj: Any) -> str:
+    return json.dumps(obj, ensure_ascii=False).replace("<", "\\u003c")
 
 
 def layout_html(
@@ -1101,365 +1116,9 @@ def layout_html(
             '<a href="/disclaimer/">Affiliate disclosure</a>.</p>'
         )
     ld = "\n".join(
-        f'<script type="application/ld+json">{json.dumps(obj, ensure_ascii=False)}</script>'
+        f'<script type="application/ld+json">{script_safe_json(obj)}</script>'
         for obj in json_ld
     )
-    interactive_script = """
-  <script>
-  (() => {
-    const header = document.querySelector('.site-header');
-    const dropdown = document.querySelector('.nav-dropdown[data-behavior="recommendations"]');
-    if (header && dropdown) {
-      const trigger = dropdown.querySelector(':scope > a');
-      const openMenu = () => {
-        dropdown.classList.add('is-open');
-        if (trigger) {
-          trigger.setAttribute('aria-expanded', 'true');
-        }
-      };
-      const closeMenu = () => {
-        dropdown.classList.remove('is-open');
-        if (trigger) {
-          trigger.setAttribute('aria-expanded', 'false');
-        }
-      };
-
-      let armed = false;
-      const armAndOpen = () => {
-        armed = true;
-        openMenu();
-      };
-
-      if (trigger) {
-        trigger.addEventListener('mouseenter', armAndOpen);
-        trigger.addEventListener('focus', armAndOpen);
-      }
-      dropdown.addEventListener('mouseenter', armAndOpen);
-      header.addEventListener('mouseenter', () => {
-        if (armed) {
-          openMenu();
-        }
-      });
-
-      const maybeClose = (event) => {
-        const next = event.relatedTarget;
-        if (next && (header.contains(next) || dropdown.contains(next))) {
-          return;
-        }
-        armed = false;
-        closeMenu();
-      };
-      header.addEventListener('mouseleave', maybeClose);
-      dropdown.addEventListener('mouseleave', maybeClose);
-
-      document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') {
-          armed = false;
-          closeMenu();
-        }
-      });
-      document.addEventListener('click', (event) => {
-        if (!dropdown.contains(event.target)) {
-          armed = false;
-          closeMenu();
-        }
-      });
-    }
-
-    const filterRoots = document.querySelectorAll('[data-rec-filter-root]');
-    for (const root of filterRoots) {
-      const input = root.querySelector('[data-rec-search]');
-      if (!input) {
-        continue;
-      }
-      const items = Array.from(root.querySelectorAll('[data-rec-item]'));
-      const groups = Array.from(root.querySelectorAll('[data-rec-group]'));
-      const empty = root.querySelector('[data-rec-empty]');
-      const applyFilter = () => {
-        const query = (input.value || '').trim().toLowerCase();
-        let visibleCount = 0;
-        for (const item of items) {
-          const haystack = (item.getAttribute('data-rec-text') || item.textContent || '').toLowerCase();
-          const matches = !query || haystack.includes(query);
-          item.hidden = !matches;
-          if (matches) {
-            visibleCount += 1;
-          }
-        }
-        for (const group of groups) {
-          const visibleInGroup = group.querySelectorAll('[data-rec-item]:not([hidden])').length;
-          group.hidden = visibleInGroup === 0;
-        }
-        if (empty) {
-          empty.hidden = visibleCount > 0;
-        }
-      };
-      input.addEventListener('input', applyFilter);
-      applyFilter();
-    }
-
-    const parseFilterValues = (raw) =>
-      String(raw || '')
-        .split('|')
-        .map((value) => value.trim().toLowerCase())
-        .filter(Boolean);
-
-    const featuredProductsGrid = document.querySelector('[data-featured-products]');
-    if (featuredProductsGrid) {
-      const featuredProductCount = 12;
-      fetch('/products/', { cache: 'force-cache' })
-        .then((response) => {
-          if (!response.ok) {
-            throw new Error('Unable to load product catalog');
-          }
-          return response.text();
-        })
-        .then((catalogHtml) => {
-          const catalog = new DOMParser().parseFromString(catalogHtml, 'text/html');
-          const products = Array.from(catalog.querySelectorAll('.product-grid [data-product-item]'));
-          for (let index = products.length - 1; index > 0; index -= 1) {
-            const randomIndex = Math.floor(Math.random() * (index + 1));
-            [products[index], products[randomIndex]] = [products[randomIndex], products[index]];
-          }
-          const featuredProducts = products
-            .slice(0, featuredProductCount)
-            .map((product) => document.importNode(product, true));
-          if (featuredProducts.length) {
-            featuredProductsGrid.replaceChildren(...featuredProducts);
-          }
-        })
-        .catch(() => {});
-    }
-
-    const productFilterRoots = document.querySelectorAll('[data-product-filter-root]');
-    for (const root of productFilterRoots) {
-      const searchInput = root.querySelector('[data-product-search]');
-      const useCaseSelect = root.querySelector('[data-product-use-case]');
-      const roomSelect = root.querySelector('[data-product-room]');
-      const featureSelect = root.querySelector('[data-product-feature]');
-      const resetButton = root.querySelector('[data-product-reset]');
-      const items = Array.from(root.querySelectorAll('[data-product-item]'));
-      const empty = root.querySelector('[data-product-empty]');
-      const summary = root.querySelector('[data-product-summary]');
-
-      if (!items.length) {
-        continue;
-      }
-
-      const totalCount = items.length;
-      const applyProductFilter = () => {
-        const query = (searchInput?.value || '').trim().toLowerCase();
-        const useCase = (useCaseSelect?.value || '').trim().toLowerCase();
-        const room = (roomSelect?.value || '').trim().toLowerCase();
-        const feature = (featureSelect?.value || '').trim().toLowerCase();
-        let visibleCount = 0;
-
-        for (const item of items) {
-          const haystack = (item.getAttribute('data-product-search') || '').toLowerCase();
-          const useCases = parseFilterValues(item.getAttribute('data-product-use-cases'));
-          const rooms = parseFilterValues(item.getAttribute('data-product-rooms'));
-          const features = parseFilterValues(item.getAttribute('data-product-features'));
-
-          const matchesQuery = !query || haystack.includes(query);
-          const matchesUseCase = !useCase || useCases.includes(useCase);
-          const matchesRoom = !room || rooms.includes(room);
-          const matchesFeature = !feature || features.includes(feature);
-          const matches = matchesQuery && matchesUseCase && matchesRoom && matchesFeature;
-          item.hidden = !matches;
-          if (matches) {
-            visibleCount += 1;
-          }
-        }
-
-        if (empty) {
-          empty.hidden = visibleCount > 0;
-        }
-        if (summary) {
-          summary.textContent =
-            visibleCount === totalCount
-              ? `Showing all ${totalCount} products.`
-              : `Showing ${visibleCount} of ${totalCount} products.`;
-        }
-      };
-
-      for (const control of [searchInput, useCaseSelect, roomSelect, featureSelect]) {
-        if (!control) {
-          continue;
-        }
-        const eventName = control.tagName === 'SELECT' ? 'change' : 'input';
-        control.addEventListener(eventName, applyProductFilter);
-      }
-
-      if (resetButton) {
-        resetButton.addEventListener('click', () => {
-          if (searchInput) {
-            searchInput.value = '';
-          }
-          if (useCaseSelect) {
-            useCaseSelect.value = '';
-          }
-          if (roomSelect) {
-            roomSelect.value = '';
-          }
-          if (featureSelect) {
-            featureSelect.value = '';
-          }
-          applyProductFilter();
-        });
-      }
-
-      applyProductFilter();
-    }
-
-    const searchBoxes = document.querySelectorAll('[data-site-search]');
-    let searchDataPromise = null;
-    const loadSearchData = async () => {
-      if (!searchDataPromise) {
-        searchDataPromise = fetch('/search-index.json', { cache: 'force-cache' })
-          .then((response) => (response.ok ? response.json() : []))
-          .catch(() => []);
-      }
-      const data = await searchDataPromise;
-      return Array.isArray(data) ? data : [];
-    };
-
-    const escapeHtml = (value) =>
-      String(value)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-
-    for (const box of searchBoxes) {
-      const input = box.querySelector('[data-site-search-input]');
-      const results = box.querySelector('[data-site-search-results]');
-      if (!input || !results) {
-        continue;
-      }
-
-      const hideResults = () => {
-        results.hidden = true;
-        results.innerHTML = '';
-        box.classList.remove('has-results');
-      };
-
-      const renderNoMatches = () => {
-        results.innerHTML = '<p class="search-empty">No matching pages found.</p>';
-        results.hidden = false;
-        box.classList.add('has-results');
-      };
-
-      const renderMatches = (matches) => {
-        const html = matches
-          .map((match) => {
-            const title = escapeHtml(match.title || 'Untitled');
-            const type = escapeHtml(match.type || 'Page');
-            const url = escapeHtml(match.url || '/');
-            return `<a class="search-hit" href="${url}"><span class="search-hit-title">${title}</span><span class="search-hit-meta">${type}</span></a>`;
-          })
-          .join('');
-        results.innerHTML = html;
-        results.hidden = false;
-        box.classList.add('has-results');
-      };
-
-      const runSearch = async () => {
-        const rawQuery = (input.value || '').trim().toLowerCase();
-        if (rawQuery.length < 2) {
-          hideResults();
-          return;
-        }
-        const query = rawQuery
-          .replace(/\\bheath\\b/g, 'health')
-          .replace(/\\bwi[\\s-]?fi\\b/g, 'wifi');
-        const queryTokens = query.split(/\\s+/).filter((token) => token.length > 1);
-
-        const data = await loadSearchData();
-        const scored = [];
-        for (const item of data) {
-          const haystack = String(item.search || '').toLowerCase();
-          const phraseMatch = haystack.includes(query);
-          const tokenMatch = queryTokens.length > 0 && queryTokens.every((token) => haystack.includes(token));
-          if (!phraseMatch && !tokenMatch) {
-            continue;
-          }
-          const title = String(item.title || '').toLowerCase();
-          let score = 0;
-          if (title.startsWith(query)) {
-            score += 10;
-          } else if (title.includes(query)) {
-            score += 6;
-          } else {
-            score += 2;
-          }
-          if (phraseMatch) {
-            score += 3;
-          }
-          if (tokenMatch) {
-            score += Math.min(4, queryTokens.length);
-          }
-          scored.push({ score, item });
-        }
-
-        scored.sort((a, b) => b.score - a.score);
-        const topMatches = scored.slice(0, 8).map((entry) => entry.item);
-
-        if (topMatches.length === 0) {
-          renderNoMatches();
-          return;
-        }
-        renderMatches(topMatches);
-      };
-
-      input.addEventListener('input', runSearch);
-      input.addEventListener('focus', runSearch);
-      input.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') {
-          hideResults();
-          return;
-        }
-        if (event.key !== 'Enter') {
-          return;
-        }
-        const firstMatch = results.querySelector('.search-hit');
-        if (firstMatch) {
-          event.preventDefault();
-          window.location.assign(firstMatch.getAttribute('href') || '/');
-        }
-      });
-
-      results.addEventListener('click', () => {
-        hideResults();
-      });
-      document.addEventListener('click', (event) => {
-        if (!box.contains(event.target)) {
-          hideResults();
-        }
-      });
-    }
-
-    const cardMediaImages = document.querySelectorAll('.article-card img, .product-card img, .rec-product-card img, .related-article-card img');
-    for (const img of cardMediaImages) {
-      const collapseCardMedia = () => {
-        const figure = img.closest('figure');
-        if (figure) {
-          figure.classList.add('is-empty');
-        }
-        const card = img.closest('.article-card, .product-card, .rec-product-card, .related-article-card');
-        if (card) {
-          card.classList.add('no-media');
-        }
-      };
-      img.addEventListener('error', collapseCardMedia);
-      if (img.complete && img.naturalWidth === 0) {
-        collapseCardMedia();
-      }
-    }
-  })();
-  </script>
-"""
-
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -1468,6 +1127,7 @@ def layout_html(
   <title>{html.escape(page_title)}</title>
   <meta name="description" content="{html.escape(meta_description)}">
   <meta name="robots" content="{html.escape(robots_directive)}">
+  <link rel="alternate" type="application/atom+xml" title="Air Purifying Systems articles" href="/articles/feed.xml">
   <link rel="canonical" href="{html.escape(canonical)}">
   <meta property="og:locale" content="en_US">
   <meta property="og:type" content="{html.escape(og_type)}">
@@ -1498,7 +1158,7 @@ def layout_html(
           <a href="/products/">Products</a>
           <a href="/articles/">Articles</a>
         </nav>
-        <form class="site-search" role="search" data-site-search onsubmit="return false;">
+        <form class="site-search" role="search" data-site-search>
           <label class="sr-only" for="site-search-input">Search Air Purifying Systems</label>
           <input id="site-search-input" class="rec-search-input" data-site-search-input type="search" placeholder="Search articles, products, pages..." autocomplete="off">
           <div class="search-results" data-site-search-results hidden></div>
@@ -1516,11 +1176,11 @@ def layout_html(
     <div class="shell footer-grid">
       <p>{html.escape(SITE_NAME)}. {html.escape(SITE_TAGLINE)}.</p>
       <p>Affiliate disclosure: As an Amazon Associate, this website may earn from qualifying purchases.</p>
-      <nav aria-label="Site information"><a href="/air-purifier-buying-guide/">Buying guide</a> · <a href="/contact/">Contact</a> · <a href="/disclaimer/">Disclosure</a> · <a href="/privacy-policy/">Privacy</a></nav>
+      <nav aria-label="Site information"><a href="/air-purifier-buying-guide/">Buying guide</a> · <a href="/articles/feed.xml">Article feed</a> · <a href="/contact/">Contact</a> · <a href="/disclaimer/">Disclosure</a> · <a href="/privacy-policy/">Privacy</a></nav>
       <p><a href="https://hepacertified.com/" rel="noopener">hepacertified.com</a></p>
     </div>
   </footer>
-{interactive_script}
+<script src="/assets/site.js" defer></script>
 </body>
 </html>
 """
@@ -2451,6 +2111,10 @@ def main() -> None:
     if UPLOADS_PATH.resolve() != UPLOADS_OUT.resolve():
         shutil.copytree(UPLOADS_PATH, UPLOADS_OUT, dirs_exist_ok=True)
 
+    script = Path(__file__).parent / "assets/site.js"
+    if script.resolve() != (ASSETS_DIR / "site.js").resolve():
+        shutil.copyfile(script, ASSETS_DIR / "site.js")
+
     # Collect published items
     published = [
         p
@@ -3023,6 +2687,22 @@ def main() -> None:
                 meta_description,
                 fallback=f"{post.post_title} | {blogdesc}",
             )
+
+        if route == "privacy-policy":
+            policy_links = [
+                ("/privacy-statement-us/", "United States privacy statement"),
+                ("/privacy-statement-ca/", "Canada privacy statement"),
+                ("/privacy-statement-eu/", "European Union privacy statement"),
+                ("/privacy-statement-uk/", "United Kingdom privacy statement"),
+                ("/cookie-policy-ca/", "Canada cookie policy"),
+                ("/cookie-policy-eu/", "European Union cookie policy"),
+                ("/cookie-policy-uk/", "United Kingdom cookie policy"),
+                ("/opt-out-preferences/", "Opt-out preferences"),
+                ("/terms-and-conditions/", "Terms and conditions"),
+            ]
+            main_html += '<nav aria-label="Privacy and cookie policies"><h2>Regional policies and preferences</h2><ul>' + "".join(
+                f'<li><a href="{href}">{label}</a></li>' for href, label in policy_links
+            ) + "</ul></nav>"
 
         canonical = build_canonical(route)
         if post.post_type == "product":
@@ -3798,6 +3478,31 @@ def main() -> None:
         )
     )
     latest_article_entries = list(reversed(article_index_entries))
+    # Use original publication and modification dates from the WordPress export.
+    atom = "http://www.w3.org/2005/Atom"
+    feed = ET.Element("feed", xmlns=atom)
+    ET.SubElement(feed, "id").text = articles_canonical
+    ET.SubElement(feed, "title").text = f"{SITE_NAME} articles"
+    ET.SubElement(ET.SubElement(feed, "author"), "name").text = SITE_NAME
+    ET.SubElement(feed, "link", href=articles_canonical)
+    ET.SubElement(feed, "link", href=articles_canonical + "feed.xml", rel="self")
+    dates = []
+    for item in latest_article_entries:
+        post = posts[item["post_id"]]
+        entry = ET.SubElement(feed, "entry")
+        url = build_canonical(item["slug"])
+        ET.SubElement(entry, "id").text = url
+        ET.SubElement(entry, "link", href=url)
+        ET.SubElement(entry, "title").text = item["title"]
+        ET.SubElement(entry, "summary").text = item["excerpt"]
+        for field, stamp in (("published", post.post_date), ("updated", post.post_modified or post.post_date)):
+            date = datetime.fromisoformat(stamp).replace(tzinfo=ZoneInfo(options.get("timezone_string") or "UTC"))
+            ET.SubElement(entry, field).text = date.isoformat()
+            dates.append(date)
+    if dates:
+        ET.SubElement(feed, "updated").text = max(dates).isoformat()
+        write_text(OUT_ROOT / "articles/feed.xml", ET.tostring(feed, encoding="unicode"))
+
     featured_article_html = '<p class="section-intro">Fresh articles will appear here as they are published.</p>'
     article_archive_cards_html = ""
     if latest_article_entries:
@@ -3832,7 +3537,7 @@ def main() -> None:
     write_text(
         OUT_ROOT / "articles/index.html",
         layout_html(
-            page_title=f"Articles | {blogname}",
+            page_title=f"Air Purifier Guides, Reviews & Comparisons | {blogname}",
             meta_description=normalize_meta_description(
                 "All published air quality and purifier articles in one place.",
                 fallback=blogdesc,
@@ -4009,7 +3714,7 @@ Sitemap: {DOMAIN}/sitemap-images.xml
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: interest-cohort=()
-  X-Robots-Tag: all
+  Content-Security-Policy: default-src 'self'; script-src 'self'; script-src-attr 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; form-action 'self' mailto:; media-src 'self' https:; upgrade-insecure-requests
 """
     write_text(OUT_ROOT / "_headers", headers)
 
@@ -4031,6 +3736,7 @@ This repository contains a static rebuild of the original WordPress site content
 ## Regenerate site
 
 ```bash
+python3 -m pip install -r requirements.txt
 python3 build_site.py
 python3 validate_site.py
 ```
