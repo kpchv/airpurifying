@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Check generated search discovery, canonical routes, and affiliate markup."""
 
-from collections import deque
+from collections import Counter, deque
 from html.parser import HTMLParser
 import json
 from pathlib import Path
+import re
 import sys
-from urllib.parse import parse_qsl, unquote, urljoin, urlsplit
+from urllib.parse import parse_qsl, quote_plus, unquote, urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 import xml.etree.ElementTree as ET
 
@@ -109,6 +110,9 @@ def validate(root):
     catalog_urls = {DOMAIN + "/products/" + p.parent.name + "/" for p in (root / "products").glob("*/index.html")}
     graph = {}
     product_count = affiliate_count = noindex_count = 0
+    searches = 0
+    direct_ids = set()
+    catalog_ids, detail_ids = Counter(), Counter()
     for url in sorted(sitemap | catalog_urls):
         path = urlsplit(url).path
         if path in redirects:
@@ -152,8 +156,21 @@ def validate(root):
                     errors.append(f"Unverified or untracked shopping path: {path}")
                 if not {"nofollow","sponsored","noopener"} <= set(link.get("rel", "").split()):
                     errors.append(f"Incomplete affiliate attributes: {path}")
-                if href.path.startswith("/dp/") and href.path != "/dp/" + link.get("data-offer",""):
-                    errors.append(f"Link product mismatch: {path}")
+                offer = link.get("data-offer", "")
+                if href.path == "/s" and offer.startswith("search-") and not path.startswith("/products/"):
+                    query = dict(parse_qsl(href.query)).get("k", "")
+                    expected = f"https://www.amazon.com/s?k={quote_plus(query)}&tag=homemag-20"
+                    if not query or href.geturl() != expected or offer != "search-" + re.sub("[^a-z0-9]+", "-", query.lower()):
+                        errors.append(f"Amazon search destination mismatch: {path}")
+                    searches += 1
+                elif re.fullmatch("[A-Z0-9]{10}", offer) and href.geturl() == f"https://www.amazon.com/dp/{offer}?tag=homemag-20":
+                    direct_ids.add(offer)
+                    if path == "/products/":
+                        catalog_ids[offer] += 1
+                    elif path.startswith("/products/"):
+                        detail_ids[offer] += 1
+                else:
+                    errors.append(f"Unexpected Amazon destination or product mismatch: {path}")
                 if path == "/products/medify-ma-112-air-purifier/":
                     errors.append("Unconfirmed Medify offer restored")
                 affiliate_count += 1
@@ -178,6 +195,10 @@ def validate(root):
                     if item.get("brand", {}).get("name") == SITE_NAME:
                         errors.append(f"Publisher incorrectly used as product brand: {path}")
 
+    for offer in sorted(direct_ids):
+        if catalog_ids[offer] != 1 or detail_ids[offer] != 1:
+            errors.append(f"Expected one catalog link and one product page link for {offer}, "
+                          f"found {catalog_ids[offer]} and {detail_ids[offer]}")
     reachable = set()
     pending = deque(["/"])
     while pending:
@@ -215,7 +236,8 @@ def validate(root):
         return 1
     print(f"PASS: {len(sitemap)} indexable canonical pages, {product_count} reachable product pages "
           f"({noindex_count} noindex catalog entries), "
-          f"{affiliate_count} qualified affiliate links; sitemaps, redirects, JSON-LD, "
+          f"{affiliate_count} qualified affiliate links ({affiliate_count - searches} direct links to "
+          f"{len(direct_ids)} distinct product IDs, {searches} searches); sitemaps, redirects, JSON-LD, "
           "internal links, search index, and search crawler access checked.")
     return 0
 

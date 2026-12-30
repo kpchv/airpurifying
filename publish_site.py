@@ -32,9 +32,22 @@ SEARCH_MODELS = {
     '/in-depth-review-of-the-coway-airmega-ap-1512hhs-a-smart-air-purifier-for-cleaner-air/':['Coway Airmega AP-1512HHS'],
     '/levoit-lv-h132-air-purifier-review/':['Levoit LV-H132'],
     '/iqair-gc-multigas-review/':['IQAir GC MultiGas'],
+    '/the-best-medify-air-purifiers-a-comprehensive-guide/':['Medify MA-40','Medify MA-25'],
 }
-SEARCHES = {'https://www.amazon.com/s?k='+quote_plus(label)+'&tag=homemag-20': label
-            for names in SEARCH_MODELS.values() for label in names}
+# These comparison entries have model names but no confirmed product ID.
+ROUNDUP_SEARCHES = {
+    '/the-10-highest-rated-air-purifiers-on-amazon/': (
+        'Levoit LV-H132', 'Coway AP-1512HHS', 'Coway Mighty AP-1512HH',
+        'Medify MA-40', 'IQAir HealthPro Plus XE', 'IQAir GC MultiGas XE',
+    ),
+    '/the-best-5-air-purifiers-in-may-2025/': ('Coway AP-1512HHS',),
+}
+
+def search_url(label):
+    return 'https://www.amazon.com/s?k=' + quote_plus(label) + '&tag=homemag-20'
+
+SEARCHES = {search_url(name): name for names in (SEARCH_MODELS | ROUNDUP_SEARCHES).values()
+            for name in names}
 
 def room_panel():
     picks = ''.join(f'<a href="{catalog.ROUTES[a]}" data-room-area="{area}">{name} · {area} ft²</a>'
@@ -62,14 +75,23 @@ def pathways(doc, path):
         # Keep the calculator directly accessible from the first screen of the guide.
         doc.select_one('.article-intro').append(publisher.fragment(' <a href="#room-size">Use the room calculator</a>'))
         doc.select_one('main .prose').insert(0,room_panel())
-    if path in {'/the-10-highest-rated-air-purifiers-on-amazon/', '/the-best-5-air-purifiers-in-may-2025/'}:
+    if path in ROUNDUP_SEARCHES:
+        pending = set(ROUNDUP_SEARCHES[path])
         for p in doc.select('.prose > p'):
             subject = re.sub(r'^\d+\. ', '', text(p))
+            model = next((name for name in pending if subject.startswith((name+' ', name+'.'))), None)
+            if model:
+                p.append(publisher.fragment(
+                    f' <a href="{escape(search_url(model))}">Search Amazon for {escape(model)}</a>'))
+                pending.remove(model)
+                continue
             for asin,name,*_ in catalog.MODELS.values():
                 if subject.startswith(name+' ') or subject.startswith(name+'.'):
                     p.append(publisher.fragment(f' <a href="{catalog.ROUTES[asin]}">Read the {name} specifications</a> · '
                         f'<a href="https://www.amazon.com/dp/{asin}?tag=homemag-20">See {name} on Amazon</a>'))
                     break
+        if pending:
+            raise ValueError(f'Check missing model names on {path}: {sorted(pending)}')
     extra = {
         '/hepa-air-purifiers-for-commercial-use/': ('For a single office, compare room purifiers', '/hepa-air-purifiers-for-offices/'),
         '/hepa-air-purifiers-with-activated-carbon-filters/': ('Compare the gas filter packages in the IQAir and Alen ranges', '/iqair-healthpro-plus-vs-alen-breathesmart-75i/'),
@@ -84,8 +106,7 @@ def pathways(doc, path):
     if path in SEARCH_MODELS:
         items = []
         for label in SEARCH_MODELS[path]:
-            href = next(url for url, name in SEARCHES.items() if name == label)
-            items.append(f'<a href="{escape(href)}">Find {label} on Amazon</a>')
+            items.append(f'<a href="{escape(search_url(label))}">Find {escape(label)} on Amazon</a>')
         doc.select_one('main .prose').append(publisher.fragment(
             '<h2>Check current listings</h2><p>These links open Amazon search results. Match the exact model and filter bundle before ordering.</p><p class="buying-path">'+''.join(items)+'</p>'))
     if doc.select_one('.recommendation-page') and not doc.select_one('.recommendation-products'):

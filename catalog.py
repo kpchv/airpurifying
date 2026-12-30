@@ -260,7 +260,7 @@ def card(asin, rec=False):
     return (f'<article class="product-card{cls}" data-product-item data-product-search="{search}" '
             f'data-product-use-cases="{category}" data-product-rooms="{room}" data-product-features="{features}">'
             f'{media}{title}{info}<p><a class="section-link" href="{route}">{action}</a></p>'
-            f'{shopping(asin) if category == "comparison" else ""}</article>')
+            f'{shopping(asin)}</article>')
 
 
 def catalog(doc):

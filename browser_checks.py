@@ -153,6 +153,15 @@ def check_catalog(site, page):
     page.goto(site.origin + "/products/")
     visible = page.locator("[data-product-item]:visible")
     total = visible.count()
+    # Each listing must open its own product, even outside the comparison grid.
+    mismatches = visible.evaluate_all("""cards => cards.filter(card => {
+        const links = card.querySelectorAll('a[data-offer][data-position="catalog"]');
+        if (links.length !== 1) return true;
+        const id = links[0].dataset.offer;
+        return !card.dataset.productSearch.split(' ').includes(id.toLowerCase()) ||
+               links[0].href !== 'https://www.amazon.com/dp/' + id + '?tag=homemag-20';
+    }).map(card => card.querySelector('h3').innerText)""")
+    assert not mismatches, f"Missing or mismatched catalog links: {mismatches[:5]}"
     page.locator("[data-product-use-case]").select_option("filter")
     count = visible.count()
     assert 0 < count < total, "Accessory filter did not narrow the catalog"
@@ -195,6 +204,8 @@ def check_preferences(site, page):
             page.reload()
             expect(option).to_have_attribute("aria-pressed", "true")
         page.goto(site.origin + "/products/")
+        category = {"deny": "directory", "allow": "filter", "privacy-signal": "comparison"}[choice]
+        page.locator("[data-product-use-case]").select_option(category)
         link = page.locator("a[data-offer][data-position]:visible").first
         href = urlsplit(link.get_attribute("href"))
         assert href.hostname == "www.amazon.com" and parse_qs(href.query).get("tag") == ["homemag-20"]
