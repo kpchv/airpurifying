@@ -2098,6 +2098,7 @@ def main() -> None:
     ensure_dir(ASSETS_DIR)
     if logo.parent != ASSETS_DIR:
         shutil.copyfile(logo, ASSETS_DIR / logo.name)
+        shutil.copytree(logo.parent / "models", ASSETS_DIR / "models", dirs_exist_ok=True)
     if UPLOADS_PATH.resolve() != UPLOADS_OUT.resolve():
         shutil.copytree(UPLOADS_PATH, UPLOADS_OUT, dirs_exist_ok=True)
 

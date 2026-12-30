@@ -146,8 +146,13 @@ def validate(root):
         if not page.schema:
             errors.append(f"Missing structured data: {path}")
         graph[path] = set()
+        buttons = {(a.get("data-offer"), a.get("data-position"), a["href"])
+                   for a in page.links if "data-photo-link" not in a}
         for link in page.links:
             href = urlsplit(urljoin(url, link["href"]))
+            photo = "data-photo-link" in link
+            if photo and (link.get("data-offer"), link.get("data-position"), link["href"]) not in buttons:
+                errors.append(f"Photo differs from its Amazon action: {path}")
             if href.scheme not in {"http", "https"}:
                 continue
             host = href.hostname or ""
@@ -165,9 +170,9 @@ def validate(root):
                     searches += 1
                 elif re.fullmatch("[A-Z0-9]{10}", offer) and href.geturl() == f"https://www.amazon.com/dp/{offer}?tag=homemag-20":
                     direct_ids.add(offer)
-                    if path == "/products/":
+                    if not photo and path == "/products/":
                         catalog_ids[offer] += 1
-                    elif path.startswith("/products/"):
+                    elif not photo and path.startswith("/products/"):
                         detail_ids[offer] += 1
                 else:
                     errors.append(f"Unexpected Amazon destination or product mismatch: {path}")

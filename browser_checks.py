@@ -102,6 +102,10 @@ def check_layout(site, page):
           const images = Array.from(document.querySelectorAll('main img'));
           images.forEach(img => img.loading = 'eager');
           await Promise.allSettled(images.map(img => img.decode()));
+          for (const img of images.filter(i=>i.hasAttribute('data-asin'))) {
+            if (!img.naturalWidth || img.closest('a[data-photo-link]')?.dataset.offer !== img.dataset.asin)
+              throw new Error('Photo and offer must match ' + img.src);
+          }
         }""")
         for width in WIDTHS:
             page.set_viewport_size({"width": width, "height": 800})
@@ -117,6 +121,42 @@ def check_layout(site, page):
               return bad;
             }""")
             assert not failures, (path, width, failures[:4])
+
+
+def check_shopping(site, page):
+    """Check that selection and gallery controls never trigger outbound navigation."""
+    page.goto(site.origin + "/")
+    page.set_viewport_size({"width":390,"height":844})
+    active = page.locator('.room-pick:not([hidden])')
+    for key, asin in [('blue','B0BN2MGV5H'), ('core','B07VVK39F7'), ('vital','B0BGPF71Q6')]:
+        page.locator(f'button[aria-controls="pick-{key}"]').click()
+        expect(active).to_have_count(1)
+        for link in active.locator('a[data-offer]').all():
+            expect(link).to_have_attribute('href', f'https://www.amazon.com/dp/{asin}?tag=homemag-20')
+        expect(active.locator('a[data-offer]')).to_have_count(2)
+        frame = active.locator('[data-gallery]')
+        imgs = frame.locator('a img:visible')
+        expect(imgs).to_have_count(1)
+        first = imgs.get_attribute('src')
+        frame.locator('[data-step="1"]').click()
+        assert imgs.get_attribute('src') != first
+        expect(imgs).to_have_attribute('data-asin', asin)
+        frame.locator('[data-step="1"]').press("ArrowLeft")
+        expect(imgs).to_have_attribute('src', first)
+        assert imgs.evaluate("async i=>{await i.decode();return i.naturalWidth>0}")
+        frame.locator('[data-step="-1"]').click()
+        assert imgs.get_attribute('src') != first
+        assert imgs.evaluate("async i=>{await i.decode();return i.naturalWidth>0}")
+    assert len(page.context.pages) == 1 and not site.events
+    # Once on the store link, the current gallery view must keep the same SKU.
+    page.evaluate("localStorage.setItem('airpurify-counts','deny')")
+    with page.context.expect_page() as popup:
+        active.locator('.photo-link').click()
+    expect(popup.value).to_have_title("Mock store")
+    assert popup.value.url == active.locator('.shop-button').get_attribute('href')
+    popup.value.close()
+    assert not site.events
+    page.evaluate("localStorage.removeItem('airpurify-counts')")
 
 
 def check_navigation(site, page):
@@ -156,12 +196,16 @@ def check_catalog(site, page):
     # Each listing must open its own product, even outside the comparison grid.
     mismatches = visible.evaluate_all("""cards => cards.filter(card => {
         const links = card.querySelectorAll('a[data-offer][data-position="catalog"]');
-        if (links.length !== 1) return true;
+        if (card.querySelectorAll('a.shop-button[data-offer]').length !== 1) return true;
+        if (links.length !== 1 + card.querySelectorAll('[data-gallery]').length) return true;
+        if ([...links].some(a => a.href !== links[0].href)) return true;
         const id = links[0].dataset.offer;
         return !card.dataset.productSearch.split(' ').includes(id.toLowerCase()) ||
                links[0].href !== 'https://www.amazon.com/dp/' + id + '?tag=homemag-20';
     }).map(card => card.querySelector('h3').innerText)""")
     assert not mismatches, f"Missing or mismatched catalog links: {mismatches[:5]}"
+    if page.locator('.filter-toggle').is_visible():
+        page.locator('.filter-toggle').click()
     page.locator("[data-product-use-case]").select_option("filter")
     count = visible.count()
     assert 0 < count < total, "Accessory filter did not narrow the catalog"
@@ -212,6 +256,8 @@ def check_preferences(site, page):
             expect(option).to_have_attribute("aria-pressed", "true")
         page.goto(site.origin + "/products/")
         category = {"deny": "directory", "allow": "filter", "privacy-signal": "comparison"}[choice]
+        if page.locator('.filter-toggle[aria-expanded="false"]').is_visible():
+            page.locator('.filter-toggle').click()
         page.locator("[data-product-use-case]").select_option(category)
         link = page.locator("a[data-offer][data-position]:visible").first
         href = urlsplit(link.get_attribute("href"))
@@ -262,6 +308,7 @@ def main():
             page = site.page(browser)
             check_layout(site, page)
             check_navigation(site, page)
+            check_shopping(site, page)
             page.set_viewport_size({"width": 390, "height": 800})
             if site.root:
                 check_room_calculator(site, page)
@@ -269,7 +316,7 @@ def main():
             check_preferences(site, page)
             check_without_js(site, site.page(browser, js=False), total)
             assert not site.errors, site.errors[:10]
-            print(f"PASS {len(site.pages)} routes × {len(WIDTHS)} widths, keyboard, search, {total} "
+            print(f"PASS {len(site.pages)} routes × {len(WIDTHS)} widths, room picker, galleries, keyboard, search, {total} "
                   "catalog cards, opt-out, privacy signal, one simulated click count, no-JS navigation.")
         finally:
             browser.close()

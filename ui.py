@@ -450,6 +450,7 @@ UI_JS = r"""(() => {
   }
 
   for (const img of document.querySelectorAll('main img')) {
+    if (img.closest('[data-gallery]')) continue;
     const unavailable = () => {
       const card = img.closest('.product-card, .rec-product-card, .article-card, .related-article-card');
       const figure = img.closest('figure');

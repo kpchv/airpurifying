@@ -10,6 +10,8 @@ import xml.etree.ElementTree as ET
 from bs4 import BeautifulSoup
 from PIL import Image
 import catalog
+import storefront
+from product_photos import LAUNCHES
 import editorial
 import publisher
 import ui
@@ -197,18 +199,22 @@ def images(root,doc):
         if not small and image.find_parent(class_='featured'):
             image['loading']='eager'
         if len(variants)>1:
+            if image.find_parent(class_='model-gallery'):
+                small = False
             options = {k:v for k,v in variants.items() if k<= (640 if small else 1280)}
             if not options:
                 continue
             image['srcset'] = ', '.join(f'{v} {k}w' for k,v in options.items())
             image['sizes'] = '(max-width: 700px) 140px, 250px' if small else '(max-width: 740px) 90vw, 630px'
+            if image.find_parent(class_=['shop-card','comparison-row']):
+                image['sizes']='(max-width: 700px) 90vw, 370px'
             image['src'] = options[max(options)]
 
 def summary(doc,path):
     title = text(doc.h1)
     if path == '/':
         return title, doc.select_one('meta[name=description]')['content']
-    first = doc.select_one('.article-intro, .recommendation-intro, .prose p, .articles-hero .section-intro')
+    first = doc.select_one('.article-intro, .recommendation-intro, .spot-intro, .prose p, .articles-hero .section-intro')
     body = text(first).removesuffix(' Use the room calculator') or doc.select_one('meta[name=description]')['content']
     if path == '/products/':
         body='Compare published coverage and features for six air purifiers. Browse the separate equipment and replacement filter directories by name or listing ID.'
@@ -231,7 +237,7 @@ def metadata(doc,path,info,updated):
         el['content'] = desc
     for el in doc.select('.breadcrumbs [aria-current=page]'):
         el.string = title
-    photo = doc.select_one('main .featured img,main .product-card img,main .article-card img')
+    photo = doc.select_one('#pick-blue img') or doc.select_one('main .model-gallery img,main .featured img,main .product-card img,main .article-card img')
     for el in doc.select('meta[property="og:image"],meta[name="twitter:image"]'):
         el['content'] = BASE + (photo['src'] if photo else ICON)
     for el in doc.select('script[type="application/ld+json"]'):
@@ -270,7 +276,7 @@ def sync_links(doc,info):
             continue
         title,desc=info[u.path]
         if a.has_attr('data-rec-item') or a.find_parent(class_='use-case-chips'):
-            a.string=title
+            a.string=a.get('data-short',title)
         article=a.find_parent(class_=['article-card','related-article-card'])
         if article:
             if a.img: a.img['alt']=title
@@ -329,6 +335,8 @@ def worker(root,docs):
     allowed = {'/assets/site.js','/assets/styles.css','/robots.txt','/sitemap.xml','/sitemap-images.xml','/search-index.json','/articles/feed.xml',ICON}
     redirects = {s:d for s,d,_ in (line.split() for line in (root/'_redirects').read_text().splitlines() if line.startswith('/') and '*' not in line)}
     redirects.update({'/sitemap_index.xml':'/sitemap.xml','/wp-sitemap.xml':'/sitemap.xml','/favicon.ico':ICON})
+    # Coway launch coverage is injected by the separately deployed news Worker.
+    allowed.update(src for photos in LAUNCHES.values() for src in photos)
     clicks=defaultdict(set)
     for path,doc in docs.items():
         if path == '/404.html' or path in redirects:
@@ -371,6 +379,7 @@ def publish(root):
         pathways(doc,path)
         commerce(doc,path)
         publisher.apply(doc,path)
+        storefront.apply(doc,path)
         images(root,doc)
         if doc.select_one('.recommendation-page,.review-article') or before!=text(doc.select_one('main .prose')):
             changed.add(path)
@@ -393,9 +402,9 @@ def publish(root):
         files[path].write_text(str(doc).rstrip()+'\n')
     count=publish_xml(root,docs,info,changed)
     css=root/'assets/styles.css'
-    css.write_text(ui.update_css(css.read_text())+'\n'+catalog.CSS+(HERE/'publisher.css').read_text())
+    css.write_text(ui.update_css(css.read_text())+'\n'+catalog.CSS+(HERE/'publisher.css').read_text()+(HERE/'storefront.css').read_text())
     css.write_text('\n'.join(line.rstrip() for line in css.read_text().splitlines())+'\n')
-    js=ui.update_js('')+'\n'+(HERE/'clicks.js').read_text()+'\n'+(HERE/'room.js').read_text()
+    js=ui.update_js('')+'\n'+(HERE/'clicks.js').read_text()+'\n'+(HERE/'room.js').read_text()+'\n'+(HERE/'storefront.js').read_text()
     (root/'assets/site.js').write_text(js)
     worker(root,docs)
     return count
