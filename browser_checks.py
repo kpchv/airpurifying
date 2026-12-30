@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""AirPurify browser regression checks (Python 3.10+, Playwright >=1.40).
+
+    python -m pip install playwright
+    python -m playwright install chromium
+    python browser_checks.py ./dist
+    python browser_checks.py https://airpurify.ing --channel chrome
+
+Use --channel chrome with an existing Chrome installation instead of installing
+Chromium. Only a small allowlist of public GETs is enabled for URL targets.
+Affiliate clicks, telemetry and any off-site resources are always simulated.
+"""
+import argparse
+import mimetypes
+import re
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+
+PREFERENCES = "/opt-out-preferences/"
+PUBLIC = {"/", "/recommendations/", "/products/", PREFERENCES}
+WIDTHS = (320, 390, 1024, 1366)
+EVENT = "/events/affiliate"
+
+
+class Replay:
+    """An offline browser, even for URL targets. Only the API client can GET a file."""
+
+    def __init__(self, target, client):
+        self.client = client
+        self.events = []
+        self.errors = []
+        self.cache = {}
+        self.pages = set(PUBLIC)
+        self.headers = {}
+        self.root = None
+        if "://" in target:
+            self.origin = target.rstrip("/")
+            if not re.fullmatch(r"https://(?:airpurify\.ing|(?:[\w-]+\.)?airpurifying\.pages\.dev)", self.origin):
+                raise ValueError("Provide the AirPurify origin or a local build directory")
+        else:
+            self.origin = "https://airpurify.ing"
+            self.root = Path(target).resolve(strict=True)
+            for file in self.root.rglob("index.html"):
+                if not any(part.startswith(".") for part in file.relative_to(self.root).parts):
+                    if "<main" in file.read_text(encoding="utf-8"):
+                        self.pages.add("/" + file.relative_to(self.root).as_posix()[:-10])
+            if (self.root / "404.html").is_file():
+                self.pages.add("/404.html")
+            for line in (self.root / "_headers").read_text().splitlines():
+                if line.startswith(" ") and ": " in line:
+                    key, value = line.strip().split(": ", 1)
+                    self.headers[key] = value
+
+    def serve(self, route):
+        request = route.request
+        url = urlsplit(request.url)
+        path = unquote(url.path)
+        if f"{url.scheme}://{url.netloc}" != self.origin:
+            if url.hostname == "www.amazon.com" and request.resource_type == "document":
+                return route.fulfill(content_type="text/html", body="<title>Mock store</title>")
+            return route.abort("blockedbyclient")
+        if path == EVENT:
+            self.events.append(request)
+            return route.fulfill(status=204)
+        asset = path.startswith("/assets/") and ".." not in path.split("/")
+        if request.method != "GET" or not (asset or path in self.pages or path == "/search-index.json"):
+            self.errors.append(f"Unexpected {request.method} {path}")
+            return route.abort("blockedbyclient")
+        if request.url not in self.cache:
+            if self.root:
+                file = (self.root / path[1:] / "index.html" if path.endswith("/") else self.root / path[1:]).resolve()
+                if not file.is_relative_to(self.root) or not file.is_file():
+                    self.errors.append(f"Missing file {path}")
+                    return route.fulfill(status=404)
+                self.cache[request.url] = dict(body=file.read_bytes(), headers=self.headers,
+                    content_type=mimetypes.guess_type(file.name)[0] or "application/octet-stream")
+            else:
+                response = self.client.get(request.url, max_redirects=0)
+                if response.status != 200:
+                    self.errors.append(f"GET {path} returned {response.status}")
+                    return route.fulfill(status=502)
+                self.cache[request.url] = dict(response=response)
+        return route.fulfill(**self.cache[request.url])
+
+    def page(self, browser, js=True):
+        context = browser.new_context(offline=True, java_script_enabled=js, service_workers="block",
+                                      viewport={"width": 390, "height": 800})
+        context.route("**/*", self.serve)
+        page = context.new_page()
+        page.on("pageerror", lambda exc: self.errors.append(f"{page.url} {exc}"))
+        return page
+
+
+def check_layout(site, page):
+    for path in sorted(site.pages):
+        page.goto(site.origin + path)
+        expect(page.locator("main h1")).to_have_count(1)
+        page.evaluate("""async () => {
+          const images = Array.from(document.querySelectorAll('main img'));
+          images.forEach(img => img.loading = 'eager');
+          await Promise.allSettled(images.map(img => img.decode()));
+        }""")
+        for width in WIDTHS:
+            page.set_viewport_size({"width": width, "height": 800})
+            failures = page.evaluate("""() => {
+              const bad = [];
+              if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('page overflow');
+              const buttons = '.menu-toggle, .main-nav a, .btn';
+              for (const el of document.querySelectorAll('a[data-offer], ' + buttons)) {
+                const r = el.getBoundingClientRect();
+                if (r.width && (r.left < -1 || r.right > innerWidth+1 || (el.matches(buttons) && r.height < 43.9)))
+                  bad.push(el.outerHTML.slice(0,100));
+              }
+              return bad;
+            }""")
+            assert not failures, (path, width, failures[:4])
+
+
+def check_navigation(site, page):
+    page.goto(site.origin + "/recommendations/")
+    toggle = page.locator(".menu-toggle")
+    menu = page.locator(".mega-menu")
+    toggle.focus()
+    page.keyboard.press("Enter")
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(menu).to_be_visible()
+    page.keyboard.press("Tab")
+    field = menu.locator("input")
+    expect(field).to_be_focused()
+    for query in ("allergy", "allergies", "wifi", "Wi-Fi"):
+        field.fill(query)
+        expect(menu.locator("[data-rec-item]:visible")).to_have_count(1)
+    page.keyboard.press("Escape")
+    expect(toggle).to_be_focused()
+    expect(menu).to_be_hidden()
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    page.keyboard.press("Tab")
+    expect(page.locator('.main-nav a[href="/products/"]')).to_be_focused()
+    search = page.locator("[data-site-search-input]")
+    search.fill("Core300")
+    hit = page.locator(".search-hit").first
+    expect(hit).to_contain_text(re.compile(r"core[ -]?300", re.I))
+    search.press("ArrowDown")
+    expect(hit).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(page.locator("[data-site-search-results]")).to_be_hidden()
+
+
+def check_catalog(site, page):
+    page.goto(site.origin + "/products/")
+    visible = page.locator("[data-product-item]:visible")
+    total = visible.count()
+    page.locator("[data-product-use-case]").select_option("filter")
+    count = visible.count()
+    assert 0 < count < total, "Accessory filter did not narrow the catalog"
+    expect(page.locator("[data-product-heading]:visible")).to_have_count(1)
+    page.reload()
+    expect(visible).to_have_count(count)
+    page.locator("input[data-product-search]").fill("nonexistent-999999")
+    expect(page.locator("[data-product-empty]")).to_be_visible()
+    page.locator("[data-product-reset]").click()
+    expect(visible).to_have_count(total)
+    return total
+
+
+def check_room_calculator(site, page):
+    page.goto(site.origin + "/air-purifier-buying-guide/#room-size")
+    panel = page.locator("[data-room-panel]")
+    for field, value in zip(panel.locator("input").all(), ("12", "15", "8"), strict=True):
+        field.fill(value)
+    expect(panel.locator("output")).to_contain_text("116 CFM")
+    matches = panel.locator("[data-room-area]:visible")
+    expect(matches.first).to_be_visible()
+    for model in matches.all():
+        assert float(model.get_attribute("data-room-area")) >= 180
+    panel.locator("input").first.fill("")
+    expect(panel.locator("[data-matches]")).to_be_hidden()
+
+
+def check_preferences(site, page):
+    assert not site.events, "Unexpected count before any click"
+    for choice in ("deny", "allow", "privacy-signal"):
+        if choice == "privacy-signal":
+            # Signal overrides a previously stored opt-in.
+            page.add_init_script("Object.defineProperty(navigator, 'globalPrivacyControl', {value: true})")
+        page.goto(site.origin + PREFERENCES)
+        if choice == "privacy-signal":
+            expect(page.locator("[data-counts-options] button[value=allow]")).to_be_disabled()
+        else:
+            option = page.locator(f"[data-counts-options] button[value={choice}]")
+            option.click()
+            page.reload()
+            expect(option).to_have_attribute("aria-pressed", "true")
+        page.goto(site.origin + "/products/")
+        link = page.locator("a[data-offer][data-position]:visible").first
+        href = urlsplit(link.get_attribute("href"))
+        assert href.hostname == "www.amazon.com" and parse_qs(href.query).get("tag") == ["homemag-20"]
+        with page.context.expect_page() as popup:
+            link.click()  # A real browser input. The popup is intercepted by the context.
+        expect(popup.value).to_have_title("Mock store")
+        popup.value.close()
+        if choice != "allow":
+            expected = 0 if choice == "deny" else 1
+            assert len(site.events) == expected, f"Unexpected count after {choice}"
+            continue
+        assert len(site.events) == 1, f"Expected one count, saw {len(site.events)}"
+        event = site.events[0]
+        assert event.url == site.origin + EVENT
+        assert event.header_value("origin") == site.origin, event.header_value("origin")
+        assert event.method == "POST" and event.resource_type == "fetch"
+        assert not event.header_value("referer") and not event.header_value("cookie")
+        assert event.post_data_json == dict(page="/products/", product=link.get_attribute("data-offer"),
+                                            placement=link.get_attribute("data-position"), choice="allow")
+
+
+def check_without_js(site, page, total):
+    page.goto(site.origin + "/products/")
+    expect(page.locator("[data-product-item]:visible")).to_have_count(total)
+    expect(page.locator("a[data-offer]").first).to_be_visible()
+    expect(page.locator(".product-filter-controls")).to_be_hidden()
+    expect(page.locator("[data-site-search]")).to_be_hidden()
+    page.locator('.main-nav a[href="/recommendations/"]').click()
+    expect(page.locator("main [data-rec-item]").first).to_be_visible()
+    expect(page.locator("main [data-rec-search]")).to_be_hidden()
+    page.goto(site.origin + PREFERENCES)
+    expect(page.locator("[data-counts-options]")).to_be_hidden()
+    assert len(site.events) == 1, "Unexpected extra click counts"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("target", help="Build directory or AirPurify HTTPS origin")
+    parser.add_argument("--channel", help="e.g. chrome (default: Playwright Chromium)")
+    args = parser.parse_args()
+    if not __debug__:
+        parser.error("Run without -O so assertions are enabled")
+    with sync_playwright() as pw:
+        site = Replay(args.target, pw.request.new_context())
+        browser = pw.chromium.launch(channel=args.channel, args=["--host-resolver-rules=MAP * ~NOTFOUND"])
+        try:
+            page = site.page(browser)
+            check_layout(site, page)
+            check_navigation(site, page)
+            page.set_viewport_size({"width": 390, "height": 800})
+            if site.root:
+                check_room_calculator(site, page)
+            total = check_catalog(site, page)
+            check_preferences(site, page)
+            check_without_js(site, site.page(browser, js=False), total)
+            assert not site.errors, site.errors[:10]
+            print(f"PASS {len(site.pages)} routes × {len(WIDTHS)} widths, keyboard, search, {total} "
+                  "catalog cards, opt-out, privacy signal, one simulated click count, no-JS navigation.")
+        finally:
+            browser.close()
+            site.client.dispose()
+
+
+if __name__ == "__main__":
+    main()

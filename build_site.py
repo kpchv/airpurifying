@@ -2111,10 +2111,6 @@ def main() -> None:
     if UPLOADS_PATH.resolve() != UPLOADS_OUT.resolve():
         shutil.copytree(UPLOADS_PATH, UPLOADS_OUT, dirs_exist_ok=True)
 
-    script = Path(__file__).parent / "assets/site.js"
-    if script.resolve() != (ASSETS_DIR / "site.js").resolve():
-        shutil.copyfile(script, ASSETS_DIR / "site.js")
-
     # Collect published items
     published = [
         p
@@ -3721,44 +3717,7 @@ Sitemap: {DOMAIN}/sitemap-images.xml
     search_index_entries.sort(key=lambda item: item["title"].lower())
     write_text(OUT_ROOT / "search-index.json", json.dumps(search_index_entries, ensure_ascii=False) + "\n")
 
-    readme = f"""# airpurify.ing static site
 
-This repository contains a static rebuild of the original WordPress site content and media.
-
-## What was extracted
-
-- Published WordPress pages/posts/products from the SQL export
-- Product affiliate links from WooCommerce external product metadata
-- Additional product feed records from `_cegg_data_Amazon` metadata
-- Logo and media assets from `uploads/`
-- SEO index files (`sitemap.xml`, `robots.txt`) and Cloudflare Pages files (`_redirects`, `_headers`)
-
-## Regenerate site
-
-```bash
-python3 -m pip install -r requirements.txt
-python3 build_site.py
-python3 validate_site.py
-```
-
-The builder uses the original WordPress SQL backup and reuses local uploads when
-available. It overwrites generated output without deleting unrelated files.
-Use `--output-dir /tmp/airpurify-preview --uploads-dir /path/to/uploads` to build
-into a separate directory. Run `python3 validate_site.py /tmp/airpurify-preview`
-to check that output. Article dates remain the original content dates.
-
-See [DISCOVERABILITY.md](DISCOVERABILITY.md) for the crawl policy, deployment
-checks, and remaining editorial improvements.
-
-## Deploy to Cloudflare Pages
-
-- Build command: *(none)*
-- Build output directory: `/`
-- Root directory: repository root
-
-The project is fully static and ready for GitHub + Cloudflare Pages deployment.
-"""
-    write_text(OUT_ROOT / "README.md", readme)
 
     # styles
     styles = """/* Airy minimalist system */
@@ -5404,12 +5363,15 @@ main.shell {
 """
     write_text(ASSETS_DIR / "styles.css", styles)
 
+    from publish_site import publish
+    sitemap_count = publish(OUT_ROOT)
+
     # Build report
     report = {
         "published_items": len(published),
         "product_posts": len(woo_products),
         "product_detail_pages": len(review_entries),
-        "sitemap_urls": len(unique_sitemap),
+        "sitemap_urls": sitemap_count,
         "front_page_id": page_on_front,
         "logo_url": logo_url,
         "site_icon_url": site_icon_url,

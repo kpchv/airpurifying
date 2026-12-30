@@ -1,0 +1,28 @@
+(() => {
+  const panel = document.querySelector('[data-room-panel]');
+  if (!panel) return;
+  const [length, width, ceiling] = panel.querySelectorAll('input');
+  const output = panel.querySelector('output');
+  const list = panel.querySelector('[data-matches]');
+  const choices = [...panel.querySelectorAll('[data-room-area]')];
+  panel.querySelector('[data-room-fields]').hidden = false;
+  function show() {
+    list.hidden = true;
+    if ([length,width,ceiling].some(field => !field.validity.valid || !(field.valueAsNumber > 0))) {
+      output.textContent = 'Enter a length, width and ceiling height in feet within the limits shown.';
+      return;
+    }
+    const area = length.valueAsNumber * width.valueAsNumber;
+    const volume = area * ceiling.valueAsNumber;
+    const cfm = Math.ceil(volume * 4.8 / 60);
+    // Compare the equivalent floor area with an 8 ft ceiling, rounding up.
+    const options = choices.filter(link => +link.dataset.roomArea >= Math.ceil(volume / 8)).slice(0,2);
+    output.textContent = Math.round(area * 10) / 10 + ' ft² · About ' + cfm + ' CFM for 4.8 air changes per hour. ' +
+      (options.length ? 'Start with these models and check the pollutant-specific CADR.' :
+        'This exceeds the coverage of the models compared here. Consider a larger unit or compare multiple units.');
+    for (const link of choices) link.hidden = !options.includes(link);
+    list.hidden = options.length === 0;
+  }
+  panel.addEventListener('input',show);
+  show();
+})();

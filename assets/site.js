@@ -1,353 +1,326 @@
 (() => {
-  const header = document.querySelector('.site-header');
-  const dropdown = document.querySelector('.nav-dropdown[data-behavior="recommendations"]');
-  if (header && dropdown) {
-    const trigger = dropdown.querySelector(':scope > a');
-    const openMenu = () => {
-      dropdown.classList.add('is-open');
-      if (trigger) {
-        trigger.setAttribute('aria-expanded', 'true');
-      }
-    };
-    const closeMenu = () => {
-      dropdown.classList.remove('is-open');
-      if (trigger) {
-        trigger.setAttribute('aria-expanded', 'false');
-      }
-    };
+  'use strict';
+  // Use one query format everywhere, including model numbers like AP-1512HH.
+  const normalize = value => String(value || '').toLowerCase()
+    .replace(/\bwi[\s\u2010-\u2015-]*fi\b/g, 'wifi')
+    .replace(/\ballerg(?:y|ies)\b/g, 'allergy')
+    .replace(/\b(pet|purifier|filter|bedroom|room|article|product)s\b/g, '$1')
+    .replace(/\bodours?\b/g, 'odor')
+    .replace(/\blow[\s-]+noise\b/g, 'quiet noise')
+    .replace(/\bheath\b/g, 'health')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
 
-    let armed = false;
-    const armAndOpen = () => {
-      armed = true;
-      openMenu();
-    };
-
-    if (trigger) {
-      trigger.addEventListener('mouseenter', armAndOpen);
-      trigger.addEventListener('focus', armAndOpen);
-    }
-    dropdown.addEventListener('mouseenter', armAndOpen);
-    header.addEventListener('mouseenter', () => {
-      if (armed) {
-        openMenu();
-      }
-    });
-
-    const maybeClose = (event) => {
-      const next = event.relatedTarget;
-      if (next && (header.contains(next) || dropdown.contains(next))) {
-        return;
-      }
-      armed = false;
-      closeMenu();
-    };
-    header.addEventListener('mouseleave', maybeClose);
-    dropdown.addEventListener('mouseleave', maybeClose);
-
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
-        armed = false;
-        closeMenu();
-      }
-    });
-    document.addEventListener('click', (event) => {
-      if (!dropdown.contains(event.target)) {
-        armed = false;
-        closeMenu();
-      }
-    });
-  }
-
-  const filterRoots = document.querySelectorAll('[data-rec-filter-root]');
-  for (const root of filterRoots) {
-    const input = root.querySelector('[data-rec-search]');
-    if (!input) {
-      continue;
-    }
-    const items = Array.from(root.querySelectorAll('[data-rec-item]'));
-    const groups = Array.from(root.querySelectorAll('[data-rec-group]'));
-    const empty = root.querySelector('[data-rec-empty]');
-    const applyFilter = () => {
-      const query = (input.value || '').trim().toLowerCase();
-      let visibleCount = 0;
-      for (const item of items) {
-        const haystack = (item.getAttribute('data-rec-text') || item.textContent || '').toLowerCase();
-        const matches = !query || haystack.includes(query);
-        item.hidden = !matches;
-        if (matches) {
-          visibleCount += 1;
-        }
-      }
-      for (const group of groups) {
-        const visibleInGroup = group.querySelectorAll('[data-rec-item]:not([hidden])').length;
-        group.hidden = visibleInGroup === 0;
-      }
-      if (empty) {
-        empty.hidden = visibleCount > 0;
-      }
-    };
-    input.addEventListener('input', applyFilter);
-    applyFilter();
-  }
-
-  const parseFilterValues = (raw) =>
-    String(raw || '')
-      .split('|')
-      .map((value) => value.trim().toLowerCase())
-      .filter(Boolean);
-
-  const featuredProductsGrid = document.querySelector('[data-featured-products]');
-  if (featuredProductsGrid) {
-    const featuredProductCount = 12;
-    fetch('/products/', { cache: 'force-cache' })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error('Unable to load product catalog');
-        }
-        return response.text();
-      })
-      .then((catalogHtml) => {
-        const catalog = new DOMParser().parseFromString(catalogHtml, 'text/html');
-        const products = Array.from(catalog.querySelectorAll('.product-grid [data-product-item]'));
-        for (let index = products.length - 1; index > 0; index -= 1) {
-          const randomIndex = Math.floor(Math.random() * (index + 1));
-          [products[index], products[randomIndex]] = [products[randomIndex], products[index]];
-        }
-        const featuredProducts = products
-          .slice(0, featuredProductCount)
-          .map((product) => document.importNode(product, true));
-        if (featuredProducts.length) {
-          featuredProductsGrid.replaceChildren(...featuredProducts);
-        }
-      })
-      .catch(() => {});
-  }
-
-  const productFilterRoots = document.querySelectorAll('[data-product-filter-root]');
-  for (const root of productFilterRoots) {
-    const searchInput = root.querySelector('[data-product-search]');
-    const useCaseSelect = root.querySelector('[data-product-use-case]');
-    const roomSelect = root.querySelector('[data-product-room]');
-    const featureSelect = root.querySelector('[data-product-feature]');
-    const resetButton = root.querySelector('[data-product-reset]');
-    const items = Array.from(root.querySelectorAll('[data-product-item]'));
-    const empty = root.querySelector('[data-product-empty]');
-    const summary = root.querySelector('[data-product-summary]');
-
-    if (!items.length) {
-      continue;
-    }
-
-    const totalCount = items.length;
-    const applyProductFilter = () => {
-      const query = (searchInput?.value || '').trim().toLowerCase();
-      const useCase = (useCaseSelect?.value || '').trim().toLowerCase();
-      const room = (roomSelect?.value || '').trim().toLowerCase();
-      const feature = (featureSelect?.value || '').trim().toLowerCase();
-      let visibleCount = 0;
-
-      for (const item of items) {
-        const haystack = (item.getAttribute('data-product-search') || '').toLowerCase();
-        const useCases = parseFilterValues(item.getAttribute('data-product-use-cases'));
-        const rooms = parseFilterValues(item.getAttribute('data-product-rooms'));
-        const features = parseFilterValues(item.getAttribute('data-product-features'));
-
-        const matchesQuery = !query || haystack.includes(query);
-        const matchesUseCase = !useCase || useCases.includes(useCase);
-        const matchesRoom = !room || rooms.includes(room);
-        const matchesFeature = !feature || features.includes(feature);
-        const matches = matchesQuery && matchesUseCase && matchesRoom && matchesFeature;
-        item.hidden = !matches;
-        if (matches) {
-          visibleCount += 1;
-        }
-      }
-
-      if (empty) {
-        empty.hidden = visibleCount > 0;
-      }
-      if (summary) {
-        summary.textContent =
-          visibleCount === totalCount
-            ? `Showing all ${totalCount} products.`
-            : `Showing ${visibleCount} of ${totalCount} products.`;
-      }
-    };
-
-    for (const control of [searchInput, useCaseSelect, roomSelect, featureSelect]) {
-      if (!control) {
-        continue;
-      }
-      const eventName = control.tagName === 'SELECT' ? 'change' : 'input';
-      control.addEventListener(eventName, applyProductFilter);
-    }
-
-    if (resetButton) {
-      resetButton.addEventListener('click', () => {
-        if (searchInput) {
-          searchInput.value = '';
-        }
-        if (useCaseSelect) {
-          useCaseSelect.value = '';
-        }
-        if (roomSelect) {
-          roomSelect.value = '';
-        }
-        if (featureSelect) {
-          featureSelect.value = '';
-        }
-        applyProductFilter();
-      });
-    }
-
-    applyProductFilter();
-  }
-
-  const searchBoxes = document.querySelectorAll('[data-site-search]');
-  let searchDataPromise = null;
-  const loadSearchData = async () => {
-    if (!searchDataPromise) {
-      searchDataPromise = fetch('/search-index.json', { cache: 'force-cache' })
-        .then((response) => (response.ok ? response.json() : []))
-        .catch(() => []);
-    }
-    const data = await searchDataPromise;
-    return Array.isArray(data) ? data : [];
+  const matches = (text, query) => {
+    if (!query || text.includes(query)) return true;
+    const compact = text.replaceAll(' ', '');
+    return query.split(' ').every(word =>
+      text.includes(word) || (/\d/.test(word) && compact.includes(word))
+    );
   };
 
-  const escapeHtml = (value) =>
-    String(value)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-
-  for (const box of searchBoxes) {
-    const input = box.querySelector('[data-site-search-input]');
-    box.addEventListener('submit', (event) => event.preventDefault());
-    const results = box.querySelector('[data-site-search-results]');
-    if (!input || !results) {
-      continue;
-    }
-
-    const hideResults = () => {
-      results.hidden = true;
-      results.innerHTML = '';
-      box.classList.remove('has-results');
+  const dropdown = document.querySelector('.nav-dropdown');
+  const toggle = dropdown?.querySelector('.menu-toggle');
+  const menu = dropdown?.querySelector('.mega-menu');
+  if (toggle && menu) {
+    const expand = open => {
+      menu.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      dropdown.classList.toggle('is-open', open);
+      if (open) menu.scrollTop = 0;
     };
-
-    const renderNoMatches = () => {
-      results.innerHTML = '<p class="search-empty">No matching pages found.</p>';
-      results.hidden = false;
-      box.classList.add('has-results');
-    };
-
-    const renderMatches = (matches) => {
-      const html = matches
-        .map((match) => {
-          const title = escapeHtml(match.title || 'Untitled');
-          const type = escapeHtml(match.type || 'Page');
-          const url = escapeHtml(match.url || '/');
-          return `<a class="search-hit" href="${url}"><span class="search-hit-title">${title}</span><span class="search-hit-meta">${type}</span></a>`;
-        })
-        .join('');
-      results.innerHTML = html;
-      results.hidden = false;
-      box.classList.add('has-results');
-    };
-
-    const runSearch = async () => {
-      const rawQuery = (input.value || '').trim().toLowerCase();
-      if (rawQuery.length < 2) {
-        hideResults();
-        return;
-      }
-      const query = rawQuery
-        .replace(/\bheath\b/g, 'health')
-        .replace(/\bwi[\s-]?fi\b/g, 'wifi');
-      const queryTokens = query.split(/\s+/).filter((token) => token.length > 1);
-
-      const data = await loadSearchData();
-      const scored = [];
-      for (const item of data) {
-        if (typeof item?.url !== 'string' || !/^\/(?:[a-z0-9-]+\/)*$/.test(item.url)) continue;
-        const haystack = String(item.search || '').toLowerCase();
-        const phraseMatch = haystack.includes(query);
-        const tokenMatch = queryTokens.length > 0 && queryTokens.every((token) => haystack.includes(token));
-        if (!phraseMatch && !tokenMatch) {
-          continue;
-        }
-        const title = String(item.title || '').toLowerCase();
-        let score = 0;
-        if (title.startsWith(query)) {
-          score += 10;
-        } else if (title.includes(query)) {
-          score += 6;
-        } else {
-          score += 2;
-        }
-        if (phraseMatch) {
-          score += 3;
-        }
-        if (tokenMatch) {
-          score += Math.min(4, queryTokens.length);
-        }
-        scored.push({ score, item });
-      }
-
-      scored.sort((a, b) => b.score - a.score);
-      const topMatches = scored.slice(0, 8).map((entry) => entry.item);
-
-      if (topMatches.length === 0) {
-        renderNoMatches();
-        return;
-      }
-      renderMatches(topMatches);
-    };
-
-    input.addEventListener('input', runSearch);
-    input.addEventListener('focus', runSearch);
-    input.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
-        hideResults();
-        return;
-      }
-      if (event.key !== 'Enter') {
-        return;
-      }
-      const firstMatch = results.querySelector('.search-hit');
-      if (firstMatch) {
+    toggle.addEventListener('click', () => expand(menu.hidden));
+    dropdown.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !menu.hidden) {
         event.preventDefault();
-        window.location.assign(firstMatch.getAttribute('href') || '/');
+        expand(false);
+        toggle.focus();
       }
     });
-
-    results.addEventListener('click', () => {
-      hideResults();
-    });
-    document.addEventListener('click', (event) => {
-      if (!box.contains(event.target)) {
-        hideResults();
-      }
-    });
+    for (const type of ['click', 'focusin']) {
+      document.addEventListener(type, event => {
+        if (!menu.hidden && !dropdown.contains(event.target)) expand(false);
+      });
+    }
+    toggle.hidden = false;
   }
 
-  const cardMediaImages = document.querySelectorAll('.article-card img, .product-card img, .rec-product-card img, .related-article-card img');
-  for (const img of cardMediaImages) {
-    const collapseCardMedia = () => {
-      const figure = img.closest('figure');
-      if (figure) {
-        figure.classList.add('is-empty');
+  for (const root of document.querySelectorAll('[data-rec-filter-root]')) {
+    const input = root.querySelector('[data-rec-search]');
+    if (!input) continue;
+    const items = [...root.querySelectorAll('[data-rec-item]')];
+    const groups = root.querySelectorAll('[data-rec-group]');
+    const empty = root.querySelector('[data-rec-empty]');
+    const filter = () => {
+      const query = normalize(input.value);
+      for (const item of items) item.hidden = !matches(normalize(item.dataset.recText || item.textContent), query);
+      for (const group of groups) group.hidden = !group.querySelector('[data-rec-item]:not([hidden])');
+      if (empty) empty.hidden = items.some(item => !item.hidden);
+    };
+    input.addEventListener('input', filter);
+    input.hidden = false;
+    for (const label of root.querySelectorAll('.rec-search-label')) label.hidden = false;
+    filter();
+  }
+
+  for (const root of document.querySelectorAll('[data-product-filter-root]')) {
+    const controls = root.querySelector('.product-filter-controls');
+    if (!controls) continue;
+    const fields = {
+      q: controls.querySelector('input[data-product-search]'),
+      use: controls.querySelector('[data-product-use-case]'),
+      room: controls.querySelector('[data-product-room]'),
+      feature: controls.querySelector('[data-product-feature]')
+    };
+    const empty = root.querySelector('[data-product-empty]');
+    const summary = root.querySelector('[data-product-summary]');
+    const items = [...root.querySelectorAll('[data-product-item]')].map(card => {
+      const tags = {
+        use: card.dataset.productUseCases || '',
+        room: card.dataset.productRooms || '',
+        feature: card.dataset.productFeatures || ''
+      };
+      const text = normalize([card.querySelector('h3')?.textContent,
+        card.dataset.productSearch, ...Object.values(tags)].join(' '));
+      return {card, tags, text};
+    });
+    const grids = root.querySelectorAll('.product-grid');
+    const filter = () => {
+      const query = normalize(fields.q?.value);
+      let count = 0;
+      for (const {card, tags, text} of items) {
+        card.hidden = !matches(text, query) || Object.entries(tags).some(([key, tags]) => {
+          const value = fields[key]?.value;
+          return value && !tags.split('|').includes(value);
+        });
+        if (!card.hidden) count++;
       }
-      const card = img.closest('.article-card, .product-card, .rec-product-card, .related-article-card');
-      if (card) {
-        card.classList.add('no-media');
+      for (const grid of grids) {
+        grid.hidden = !grid.querySelector('[data-product-item]:not([hidden])');
+        const heading = grid.previousElementSibling;
+        if (heading?.matches('[data-product-heading]')) heading.hidden = grid.hidden;
+      }
+      if (empty) empty.hidden = count > 0;
+      if (summary) summary.textContent = `Showing ${count} of ${items.length} products.`;
+    };
+
+    // Fragments survive a reload or a trip to a detail page without sending
+    // filter terms to the server.
+    const restore = () => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      for (const [key, field] of Object.entries(fields)) {
+        if (!field) continue;
+        field.value = params.get(key) || '';
+        if (field.tagName === 'SELECT' && field.selectedIndex < 0) field.selectedIndex = 0;
+      }
+      filter();
+    };
+    const change = () => {
+      filter();
+      const params = new URLSearchParams();
+      for (const [key, field] of Object.entries(fields)) {
+        if (field?.value.trim()) params.set(key, field.value.trim());
+      }
+      const url = new URL(location.href);
+      url.hash = params.toString();
+      if (url.href !== location.href) history.replaceState(history.state, '', url.href);
+    };
+    for (const field of Object.values(fields)) {
+      if (field) field.addEventListener(field.tagName === 'SELECT' ? 'change' : 'input', change);
+    }
+    controls.querySelector('[data-product-reset]')?.addEventListener('click', () => {
+      for (const field of Object.values(fields)) if (field) field.value = '';
+      change();
+      fields.q?.focus();
+    });
+    window.addEventListener('hashchange', restore);
+    restore();
+    controls.hidden = false;
+  }
+
+  const search = document.querySelector('[data-site-search]');
+  if (search) {
+    const input = search.querySelector('[data-site-search-input]');
+    const results = search.querySelector('[data-site-search-results]');
+    let index;
+    let generation = 0;
+    const close = () => {
+      generation++;
+      results.hidden = true;
+      results.replaceChildren();
+    };
+    const message = text => {
+      const p = document.createElement('p');
+      p.className = 'search-empty';
+      p.textContent = text;
+      results.append(p);
+    };
+    const run = async () => {
+      close();
+      const query = normalize(input.value);
+      if (query.length < 2) return;
+      const request = generation;
+      try {
+        index ??= fetch('/search-index.json').then(response => {
+          if (!response.ok) throw new Error('Search unavailable');
+          return response.json();
+        });
+        const pages = await index;
+        if (request !== generation) return;
+        const hits = [];
+        for (const page of pages) {
+          if (typeof page?.url !== 'string' || !/^\/(?:[a-z0-9-]+\/)*$/.test(page.url)) continue;
+          const title = normalize(page.title);
+          // Older topic entries include irrelevant terms from the whole group.
+          const topic = page.url.startsWith('/hepa-air-purifiers-');
+          const text = topic ? title : title + ' ' + normalize(page.search);
+          if (!matches(text, query)) continue;
+          const score = (title === query ? 12 : title.startsWith(query) ? 9 :
+            title.includes(query) ? 7 : matches(title, query) ? 5 : 1) + (topic ? 2 : 0);
+          hits.push({page, score});
+        }
+        hits.sort((a, b) => b.score - a.score);
+        for (const {page} of hits.slice(0, 8)) {
+          const link = document.createElement('a');
+          link.className = 'search-hit';
+          link.href = page.url;
+          for (const [key, value] of [['title', page.title], ['meta', page.type]]) {
+            const span = document.createElement('span');
+            span.className = 'search-hit-' + key;
+            span.textContent = value;
+            link.append(span);
+          }
+          results.append(link);
+        }
+        if (!hits.length) message('No matching pages. Try a model number, room or feature.');
+      } catch {
+        index = null;
+        if (request !== generation) return;
+        message('Search is unavailable. Use Products, Recommendations or Articles above.');
+      }
+      results.hidden = false;
+      results.scrollTop = 0;
+    };
+    search.addEventListener('submit', event => {
+      event.preventDefault();
+      results.querySelector('a')?.click();
+    });
+    input.addEventListener('input', run);
+    input.addEventListener('focus', run);
+    search.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        input.focus();
+        close();
+      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const item = event.target.closest('a');
+        const next = event.key === 'ArrowDown'
+          ? (item ? item.nextElementSibling : results.querySelector('a'))
+          : item?.previousElementSibling;
+        (next || input).focus();
+      }
+    });
+    for (const type of ['click', 'focusin']) {
+      document.addEventListener(type, event => {
+        if (!search.contains(event.target)) close();
+      });
+    }
+    search.hidden = false;
+  }
+
+  for (const img of document.querySelectorAll('main img')) {
+    const unavailable = () => {
+      const card = img.closest('.product-card, .rec-product-card, .article-card, .related-article-card');
+      const figure = img.closest('figure');
+      if (card && figure) card.classList.add('no-media');
+      if (figure?.matches('.featured')) figure.closest('.article-page')?.classList.add('no-featured');
+      if (figure && (card || figure.matches('.featured'))) figure.hidden = true;
+      else (img.closest('a.image-link') || img).hidden = true;
+    };
+    img.addEventListener('error', unavailable, {once: true});
+    if (img.complete && !img.naturalWidth) unavailable();
+  }
+})();
+
+
+// Analytics never redirects a visitor, delays a purchase or modifies an Amazon URL.
+(() => {
+  const key = 'airpurify-counts';
+  const blocked = () => navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1';
+  const read = () => {
+    try {
+      const value = localStorage.getItem(key);
+      return ['allow','deny'].includes(value) ? value : 'default';
+    } catch { return 'deny'; }
+  };
+  const display = document.querySelector('[data-counts-status]');
+  const choices = document.querySelector('[data-counts-options]');
+  if (display && choices) {
+    const show = () => {
+      const mode = read();
+      display.textContent = blocked() ? 'Click counts are off because your browser sends a privacy signal.' :
+        mode === 'deny' ? 'Click counts are off in this browser.' :
+        mode === 'allow' ? 'Click counts are allowed in this browser.' :
+        'Default settings apply. Only US visits are eligible for optional click counts.';
+      for (const button of choices.querySelectorAll('button')) {
+        button.disabled = blocked();
+        button.setAttribute('aria-pressed',String(mode === button.value && !blocked()));
       }
     };
-    img.addEventListener('error', collapseCardMedia);
-    if (img.complete && img.naturalWidth === 0) {
-      collapseCardMedia();
-    }
+    choices.hidden = false;
+    show();
+    choices.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button || blocked()) return;
+      try {
+        localStorage.setItem(key, button.value);
+        show();
+      } catch { display.textContent = 'Your browser blocked saving preferences. Check your browser privacy settings.'; }
+    });
+    window.addEventListener('storage', show);
   }
+  function count(event) {
+    if (!event.isTrusted || event.defaultPrevented || blocked()) return;
+    if (event.button !== (event.type === 'auxclick' ? 1 : 0)) return;
+    const link = event.target.closest('a[data-offer][data-position]');
+    if (!link || link.hostname !== 'www.amazon.com') return;
+    const choice = read();
+    if (choice === 'deny' || (choice !== 'allow' && !document.body.hasAttribute('data-counts-default'))) return;
+    const payload = {page:location.pathname, product:link.dataset.offer, placement:link.dataset.position, choice};
+    fetch('/events/affiliate', {
+      method:'POST', credentials:'omit', referrerPolicy:'no-referrer', keepalive:true,
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+    }).catch(() => {});
+  }
+  document.addEventListener('click',count);
+  document.addEventListener('auxclick',count);
+})();
+
+(() => {
+  const panel = document.querySelector('[data-room-panel]');
+  if (!panel) return;
+  const [length, width, ceiling] = panel.querySelectorAll('input');
+  const output = panel.querySelector('output');
+  const list = panel.querySelector('[data-matches]');
+  const choices = [...panel.querySelectorAll('[data-room-area]')];
+  panel.querySelector('[data-room-fields]').hidden = false;
+  function show() {
+    list.hidden = true;
+    if ([length,width,ceiling].some(field => !field.validity.valid || !(field.valueAsNumber > 0))) {
+      output.textContent = 'Enter a length, width and ceiling height in feet within the limits shown.';
+      return;
+    }
+    const area = length.valueAsNumber * width.valueAsNumber;
+    const volume = area * ceiling.valueAsNumber;
+    const cfm = Math.ceil(volume * 4.8 / 60);
+    // Compare the equivalent floor area with an 8 ft ceiling, rounding up.
+    const options = choices.filter(link => +link.dataset.roomArea >= Math.ceil(volume / 8)).slice(0,2);
+    output.textContent = Math.round(area * 10) / 10 + ' ft² · About ' + cfm + ' CFM for 4.8 air changes per hour. ' +
+      (options.length ? 'Start with these models and check the pollutant-specific CADR.' :
+        'This exceeds the coverage of the models compared here. Consider a larger unit or compare multiple units.');
+    for (const link of choices) link.hidden = !options.includes(link);
+    list.hidden = options.length === 0;
+  }
+  panel.addEventListener('input',show);
+  show();
 })();

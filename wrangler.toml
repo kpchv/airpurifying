@@ -1,0 +1,12 @@
+name = "airpurifying"
+pages_build_output_dir = "."
+compatibility_date = "2026-03-17"
+
+[[analytics_engine_datasets]]
+binding = "CLICKS"
+dataset = "airpurify_preview"
+
+[env.production]
+[[env.production.analytics_engine_datasets]]
+binding = "CLICKS"
+dataset = "airpurify_clicks"

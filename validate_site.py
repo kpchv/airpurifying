@@ -113,7 +113,12 @@ def validate(root):
         if not target.is_file():
             errors.append(f"Missing sitemap page: {path}")
             continue
-        page = Page(target.read_text())
+        html = target.read_text()
+        if any(marker in html for marker in ("[cmplz-", "amzn.to/", "m.media-amazon.com/")):
+            errors.append(f"Unresolved WordPress or merchant content: {path}")
+        if 'data-offer=' in html and not (0 <= html.find("As an Amazon Associate I earn from qualifying purchases.") < html.index("data-offer=")):
+            errors.append(f"Missing disclosure before offers: {path}")
+        page = Page(html)
         if page.canonicals != [url]:
             errors.append(f"Canonical mismatch: {path}")
         if "noindex" in page.robots and url in sitemap:
@@ -133,6 +138,14 @@ def validate(root):
                 continue
             host = href.hostname or ""
             if host in {"amazon.com", "www.amazon.com", "amzn.to"}:
+                if host != "www.amazon.com" or not link.get("data-offer") or not link.get("data-position"):
+                    errors.append(f"Unverified or untracked shopping path: {path}")
+                if not {"nofollow","sponsored","noopener"} <= set(link.get("rel", "").split()):
+                    errors.append(f"Incomplete affiliate attributes: {path}")
+                if href.path.startswith("/dp/") and href.path != "/dp/" + link.get("data-offer",""):
+                    errors.append(f"Link product mismatch: {path}")
+                if path == "/products/medify-ma-112-air-purifier/":
+                    errors.append("Unconfirmed Medify offer restored")
                 affiliate_count += 1
                 tags = [(k, v) for k, v in parse_qsl(href.query, keep_blank_values=True) if k.lower() == "tag"]
                 if href.scheme != "https" or tags != [("tag", "homemag-20")]:
@@ -148,6 +161,8 @@ def validate(root):
             product_count += 1
             for item in page.schema:
                 if item.get("@type") == "Product":
+                    if not set(item).intersection({"review","aggregateRating","offers"}):
+                        errors.append(f"Ineligible product snippet: {path}")
                     if "offers" in item:
                         errors.append(f"Unverified offer data: {path}")
                     if item.get("brand", {}).get("name") == "Air Purifying Systems":
