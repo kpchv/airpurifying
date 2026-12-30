@@ -1,4 +1,4 @@
-"""Static markup and progressive enhancements for AirPurify's generated templates."""
+"""Static markup and progressive enhancements for Air Purifying's generated templates."""
 
 
 def update_dom(doc, route: str) -> None:
@@ -57,14 +57,14 @@ def update_dom(doc, route: str) -> None:
 
 def update_css(css: str) -> str:
     """Use a real disclosure button rather than opening a 42-link panel on focus."""
-    if "/* AirPurify navigation and cards */" in css:
+    if "/* Air Purifying navigation and cards */" in css:
         return css
     css = css.replace(".nav-dropdown.is-open .mega-menu,\n.nav-dropdown:focus-within .mega-menu", ".nav-dropdown.is-open .mega-menu")
     css = css.replace(".mega-menu {\n    display: none !important;\n  }", "")
     return css.rstrip() + "\n\n" + UI_CSS
 
 
-UI_CSS = """/* AirPurify navigation and cards */
+UI_CSS = """/* Air Purifying navigation and cards */
 :root { --muted: #4a607d; }
 .affiliate-notice { color: var(--muted); }
 html { scroll-padding-top: 6rem; }

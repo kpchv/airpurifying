@@ -1636,7 +1636,7 @@ main.shell {
   }
 }
 
-/* AirPurify navigation and cards */
+/* Air Purifying navigation and cards */
 :root { --muted: #4a607d; }
 .affiliate-notice { color: var(--muted); }
 html { scroll-padding-top: 6rem; }

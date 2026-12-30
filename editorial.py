@@ -1,4 +1,4 @@
-"""Editorial source notes for AirPurify pages. Pure transformations on the supplied DOM."""
+"""Editorial source notes for Air Purifying pages. Pure transformations on the supplied DOM."""
 from math import ceil
 
 EPA = 'https://www.epa.gov/indoor-air-quality-iaq/'

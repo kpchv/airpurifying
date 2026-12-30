@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AirPurify browser regression checks (Python 3.10+, Playwright >=1.40).
+"""Air Purifying browser regression checks (Python 3.10+, Playwright >=1.40).
 
     python -m pip install playwright
     python -m playwright install chromium
@@ -39,7 +39,7 @@ class Replay:
         if "://" in target:
             self.origin = target.rstrip("/")
             if not re.fullmatch(r"https://(?:airpurify\.ing|(?:[\w-]+\.)?airpurifying\.pages\.dev)", self.origin):
-                raise ValueError("Provide the AirPurify origin or a local build directory")
+                raise ValueError("Provide the Air Purifying origin or a local build directory")
         else:
             self.origin = "https://airpurify.ing"
             self.root = Path(target).resolve(strict=True)
@@ -232,7 +232,7 @@ def check_without_js(site, page, total):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("target", help="Build directory or AirPurify HTTPS origin")
+    parser.add_argument("target", help="Build directory or Air Purifying HTTPS origin")
     parser.add_argument("--channel", help="e.g. chrome (default: Playwright Chromium)")
     args = parser.parse_args()
     if not __debug__:

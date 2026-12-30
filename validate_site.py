@@ -11,6 +11,7 @@ from urllib.robotparser import RobotFileParser
 import xml.etree.ElementTree as ET
 
 DOMAIN = "https://airpurify.ing"
+SITE_NAME = "Air Purifying"
 NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 
 
@@ -19,6 +20,7 @@ class Page(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.canonicals = []
         self.description = ""
+        self.site_name = ""
         self.robots = ""
         self.h1s = 0
         self.links = []
@@ -33,6 +35,8 @@ class Page(HTMLParser):
         if tag == "link" and attrs.get("rel") == "canonical":
             self.canonicals.append(attrs.get("href", ""))
         if tag == "meta":
+            if attrs.get("property") == "og:site_name":
+                self.site_name = attrs.get("content", "")
             if attrs.get("name") == "description":
                 self.description = attrs.get("content", "")
             if attrs.get("name") == "robots":
@@ -119,6 +123,12 @@ def validate(root):
         if 'data-offer=' in html and not (0 <= html.find("As an Amazon Associate I earn from qualifying purchases.") < html.index("data-offer=")):
             errors.append(f"Missing disclosure before offers: {path}")
         page = Page(html)
+        if page.site_name != SITE_NAME or page.title.count(SITE_NAME) > 1:
+            errors.append(f"Inconsistent site name or repeated title suffix: {path}")
+        if path == "/":
+            websites = [item for item in page.schema if item.get("@type") == "WebSite"]
+            if len(websites) != 1 or websites[0].get("name") != SITE_NAME or websites[0].get("url") != url:
+                errors.append("Homepage WebSite name or URL does not match the site")
         if page.canonicals != [url]:
             errors.append(f"Canonical mismatch: {path}")
         if "noindex" in page.robots and url in sitemap:
@@ -165,7 +175,7 @@ def validate(root):
                         errors.append(f"Ineligible product snippet: {path}")
                     if "offers" in item:
                         errors.append(f"Unverified offer data: {path}")
-                    if item.get("brand", {}).get("name") == "Air Purifying Systems":
+                    if item.get("brand", {}).get("name") == SITE_NAME:
                         errors.append(f"Publisher incorrectly used as product brand: {path}")
 
     reachable = set()

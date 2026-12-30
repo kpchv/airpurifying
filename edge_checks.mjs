@@ -11,7 +11,7 @@ async function test(url,config={},country) {
   Object.defineProperty(request,'cf',{value:{country}});
   return worker.fetch(request,env);
 }
-for (const path of ['/', '/products/','/articles/','/search-index.json','/sitemap.xml','/assets/site.js','/assets/styles.css','/robots.txt']) {
+for (const path of ['/', '/products/','/articles/','/search-index.json','/sitemap.xml','/assets/site.js','/assets/styles.css','/assets/air-purifying-logo.svg','/robots.txt']) {
   assert.equal((await test(path)).status,200,path);
 }
 for (const path of ['/build_site.py','/wrangler.toml','/README.md','/build-report.json','/not-a-page/','/.git/config','/_worker.js','/assets/uploads/wc-logs/']) {
@@ -21,6 +21,7 @@ for (const [path,correct] of [
   ['https://www.airpurify.ing/products?q=lamp','/products/?q=lamp'],
   ['https://airpurifying.pages.dev/blog/','/articles/'],
   ['/sitemap_index.xml','/sitemap.xml'],
+  ['/assets/uploads/2024/01/airpurifying-systems-logo.svg','/assets/air-purifying-logo.svg'],
   ['/index.html','/'],
   ['/product/levoit-core-300-air-purifier/','/products/levoit-core-300-air-purifier/'],
   ['/reviews/levoit-core-300-air-purifier','/products/levoit-core-300-air-purifier/'],

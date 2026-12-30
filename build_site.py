@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a static site from the Air Purifying Systems WordPress backup."""
+"""Build Air Purifying from the original WordPress backup."""
 
 from __future__ import annotations
 
@@ -18,9 +18,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 
+from publisher import SITE_NAME
+
 
 DOMAIN = "https://airpurify.ing"
-SITE_NAME = "Air Purifying Systems"
 SITE_TAGLINE = "Sharing and reviewing the best rated air purifiers"
 CONTACT_EMAIL = "mail@airpurify.ing"
 AMAZON_ASSOCIATE_TAG = "homemag-20"
@@ -34,8 +35,8 @@ ASSETS_DIR = OUT_ROOT / "assets"
 UPLOADS_OUT = ASSETS_DIR / "uploads"
 PRODUCT_DETAIL_PATHS: dict[str, str] = {}
 HOME_DESCRIPTION = (
-    "Compare air purifiers by room size, filtration, noise, and features. "
-    "Explore product details, buying guides, and recommendations for your home."
+    "Use Air Purifying’s room calculator to estimate the airflow you need. "
+    "Compare six air purifiers, read reviews and find replacement filters by model."
 )
 
 PRODUCT_USE_CASE_ORDER = [
@@ -1127,7 +1128,7 @@ def layout_html(
   <title>{html.escape(page_title)}</title>
   <meta name="description" content="{html.escape(meta_description)}">
   <meta name="robots" content="{html.escape(robots_directive)}">
-  <link rel="alternate" type="application/atom+xml" title="Air Purifying Systems articles" href="/articles/feed.xml">
+  <link rel="alternate" type="application/atom+xml" title="{html.escape(SITE_NAME)} articles" href="/articles/feed.xml">
   <link rel="canonical" href="{html.escape(canonical)}">
   <meta property="og:locale" content="en_US">
   <meta property="og:type" content="{html.escape(og_type)}">
@@ -1148,8 +1149,8 @@ def layout_html(
 <body class="{html.escape(body_class)}">
   <header class="site-header">
     <div class="shell topbar">
-      <a class="brand" href="/" aria-label="Air Purifying Systems home">
-        <img src="{html.escape(logo_url)}" alt="Air Purifying Systems logo" loading="eager" decoding="async">
+      <a class="brand" href="/" aria-label="{html.escape(SITE_NAME)} home">
+        <img src="{html.escape(logo_url)}" alt="{html.escape(SITE_NAME)} logo" loading="eager" decoding="async">
       </a>
       <div class="header-tools">
         <nav class="main-nav" aria-label="Primary">
@@ -1159,7 +1160,7 @@ def layout_html(
           <a href="/articles/">Articles</a>
         </nav>
         <form class="site-search" role="search" data-site-search>
-          <label class="sr-only" for="site-search-input">Search Air Purifying Systems</label>
+          <label class="sr-only" for="site-search-input">Search {html.escape(SITE_NAME)}</label>
           <input id="site-search-input" class="rec-search-input" data-site-search-input type="search" placeholder="Search articles, products, pages..." autocomplete="off">
           <div class="search-results" data-site-search-results hidden></div>
         </form>
@@ -2073,7 +2074,6 @@ def main() -> None:
     taxonomy_lookup = build_taxonomy_lookup(data)
 
     page_on_front = int(options.get("page_on_front") or 0)
-    blogname = options.get("blogname", SITE_NAME).strip() or SITE_NAME
     blogdesc = options.get("blogdescription", SITE_TAGLINE).strip() or SITE_TAGLINE
 
     # Build attachment path map
@@ -2089,25 +2089,15 @@ def main() -> None:
             return ""
         return f"/assets/uploads/{rel}"
 
-    site_logo_id = int(options.get("site_logo") or 0)
     site_icon_id = int(options.get("site_icon") or 0)
-
-    # Fallback from theme mods if needed.
-    if not site_logo_id:
-        theme_mods_raw = options.get("theme_mods_hello-elementor", "")
-        if theme_mods_raw:
-            try:
-                mods = parse_php_serialized(theme_mods_raw)
-                if isinstance(mods, dict) and isinstance(mods.get("custom_logo"), int):
-                    site_logo_id = int(mods["custom_logo"])
-            except Exception:
-                pass
-
-    logo_url = attachment_url(site_logo_id) or "/assets/uploads/2024/01/airpurifying-systems-logo.svg"
+    logo = Path(__file__).resolve().parent / "assets/air-purifying-logo.svg"
+    logo_url = f"/assets/{logo.name}"
     site_icon_url = attachment_url(site_icon_id) or "/assets/uploads/2024/01/airpurifying-fav-icon.svg"
 
     # Overwrite generated files without deleting source, tests, or unrelated work.
     ensure_dir(ASSETS_DIR)
+    if logo.parent != ASSETS_DIR:
+        shutil.copyfile(logo, ASSETS_DIR / logo.name)
     if UPLOADS_PATH.resolve() != UPLOADS_OUT.resolve():
         shutil.copytree(UPLOADS_PATH, UPLOADS_OUT, dirs_exist_ok=True)
 
@@ -2807,7 +2797,7 @@ def main() -> None:
         if post.post_type == "page" and route == "blog":
             robots_directive = "noindex,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"
 
-        page_title = f"{display_title} | {blogname}" if display_title else blogname
+        page_title = f"{display_title} | {SITE_NAME}" if display_title else SITE_NAME
 
         out_path = OUT_ROOT / ("index.html" if route == "" else f"{route}/index.html")
         write_text(
@@ -2986,7 +2976,7 @@ def main() -> None:
             entry_modified = entry_post.post_modified or entry_post.post_date
 
         html_doc = layout_html(
-            page_title=f"{entry['title']} | {blogname}",
+            page_title=f"{entry['title']} | {SITE_NAME}",
             meta_description=meta_description,
             canonical=canonical,
             body_class="type-product-detail",
@@ -3173,7 +3163,8 @@ def main() -> None:
             "@context": "https://schema.org",
             "@type": "WebSite",
             "name": SITE_NAME,
-            "url": DOMAIN,
+            "alternateName": urlsplit(DOMAIN).hostname,
+            "url": home_canonical,
             "description": HOME_DESCRIPTION,
         },
     ]
@@ -3216,7 +3207,7 @@ def main() -> None:
     write_text(
         OUT_ROOT / "index.html",
         layout_html(
-            page_title=f"Air Purifier Reviews & Buying Guides | {blogname}",
+            page_title=f"Air Purifier Reviews & Buying Guides | {SITE_NAME}",
             meta_description=HOME_DESCRIPTION,
             canonical=home_canonical,
             body_class="type-home",
@@ -3230,7 +3221,7 @@ def main() -> None:
     )
     add_sitemap_url(home_canonical, site_lastmod)
     add_search_entry(
-        title=blogname,
+        title=SITE_NAME,
         url=home_canonical,
         item_type="Home",
         extra_text=blogdesc,
@@ -3261,7 +3252,7 @@ def main() -> None:
     write_text(
         OUT_ROOT / "products/index.html",
         layout_html(
-            page_title=f"Air Purifier Products | {blogname}",
+            page_title=f"Air Purifier Products | {SITE_NAME}",
             meta_description=normalize_meta_description(
                 "Compare air purifiers and replacement filters by room, use case, and features. Read product details and related guides before checking Amazon prices.",
                 fallback=blogdesc,
@@ -3398,7 +3389,7 @@ def main() -> None:
     write_text(
         OUT_ROOT / "recommendations/index.html",
         layout_html(
-            page_title=f"Recommendations | {blogname}",
+            page_title=f"Recommendations | {SITE_NAME}",
             meta_description=normalize_meta_description(
                 "Browse recommendation pages by air purifier use case.",
                 fallback=blogdesc,
@@ -3533,7 +3524,7 @@ def main() -> None:
     write_text(
         OUT_ROOT / "articles/index.html",
         layout_html(
-            page_title=f"Air Purifier Guides, Reviews & Comparisons | {blogname}",
+            page_title=f"Air Purifier Guides, Reviews & Comparisons | {SITE_NAME}",
             meta_description=normalize_meta_description(
                 "All published air quality and purifier articles in one place.",
                 fallback=blogdesc,
@@ -3608,7 +3599,7 @@ def main() -> None:
     write_text(
         OUT_ROOT / "404.html",
         layout_html(
-            page_title=f"Page Not Found | {blogname}",
+            page_title=f"Page Not Found | {SITE_NAME}",
             meta_description="The requested page could not be found.",
             canonical=build_canonical("404"),
             body_class="type-404",
@@ -3691,6 +3682,7 @@ Sitemap: {DOMAIN}/sitemap-images.xml
     write_text(OUT_ROOT / "robots.txt", robots)
 
     redirect_lines = [
+        f"/assets/uploads/2024/01/airpurifying-systems-logo.svg {logo_url} 301",
         "/index.php / 301",
         "/home / 301",
         "/home/ / 301",

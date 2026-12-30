@@ -1,6 +1,7 @@
 """Static publisher information, purchase notices and local browser controls."""
 from bs4 import BeautifulSoup
 
+SITE_NAME = 'Air Purifying'
 STATEMENT = 'As an Amazon Associate I earn from qualifying purchases.'
 EMAIL = '<a href="mailto:mail@airpurify.ing">mail@airpurify.ing</a>'
 PREFERENCES = '<a href="/opt-out-preferences/">Change click preferences</a>'
@@ -19,7 +20,7 @@ STORAGE = f"""
 <h2>Other services</h2>
 <p>Cloudflare may use <a href="https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/">security cookies</a> when protecting this website. The sites you open, including Amazon, have their own cookie settings. You can review or clear stored data in your browser.</p>"""
 PRIVACY = f"""
-<p>Air Purifying Systems operates airpurify.ing from Bulgaria. For privacy questions or requests, email {EMAIL}.</p>
+<p>We run {SITE_NAME} (airpurify.ing) from Bulgaria. For privacy questions or requests, email {EMAIL}.</p>
 <h2>Browsing, security and email</h2>
 <p>Cloudflare delivers the site and processes connection information such as IP addresses, request headers and the page requested to deliver and protect the service. See <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy information</a>. Search and filter matching run on your device. If you email us, we use the address and message to answer you and handle corrections. Please leave medical details and order information out of messages.</p>
 <h2>Affiliate links and choices</h2>
@@ -36,12 +37,12 @@ PAGES = {
 <p>Our comparison cards use published manufacturer specifications. We compare room sizes at the same air change rate where possible and explain limitations such as noise, filter maintenance and model differences. The directory also includes listings without verified performance data. A directory entry is not an endorsement.</p>
 <p>Unless a guide describes a hands-on test and its method, it is based on research. Check the exact model and included filter before ordering. Prices and stock can change. See our <a href="/terms-and-conditions/">terms</a> and <a href="/privacy-policy/">privacy notice</a>.</p>
 <h2>Corrections</h2><p>Send the page, model number and a link to the source to {EMAIL} so we can investigate a discrepancy.</p>"""),
-    '/contact/': ('Contact Air Purifying Systems', f"""
+    '/contact/': (f'Contact {SITE_NAME}', f"""
 <p>For a correction, a privacy request or a question about a guide, email {EMAIL}. The link opens your email app.</p>
 <h2>Report a model change</h2><p>Include the page address, product model and a link to a current manufacturer document if you have one. Leave out personal health details and order numbers.</p>
 <p>For shipping, returns and warranty issues, contact the retailer or manufacturer directly. Read <a href="/disclaimer/">how we compare products and earn commissions</a>.</p>"""),
     '/terms-and-conditions/': ('Terms of use', f"""
-<p>Air Purifying Systems publishes general product research and buying guides. Specifications and available models change. Check the manufacturer’s current instructions before selecting, installing or maintaining equipment.</p>
+<p>{SITE_NAME} publishes general product research and buying guides. Specifications and available models change. Check the manufacturer’s current instructions before selecting, installing or maintaining equipment.</p>
 <h2>Scope of the guides</h2>
 <p>For medical questions, seek advice from a qualified health professional. Consult a qualified building or ventilation specialist for facility requirements. Product descriptions do not establish that equipment meets a specific health or building standard.</p>
 <h2>Retail purchases</h2>
@@ -53,7 +54,7 @@ for region, name in [('ca','Canada'),('uk','United Kingdom'),('eu','European Uni
     if region != 'us':
         PAGES[f'/cookie-policy-{region}/'] = (f'Cookies and browser storage ({name})', STORAGE)
     PAGES[f'/privacy-statement-{region}/'] = (f'Privacy information ({name})',
-        f'<p>The <a href="/privacy-policy/">Air Purifying Systems privacy notice</a> explains our use of data, service providers, retention and available choices for readers in the {name} and elsewhere.</p>'.replace('the Canada','Canada') +
+        f'<p>The <a href="/privacy-policy/">{SITE_NAME} privacy notice</a> explains our use of data, service providers, retention and available choices for readers in the {name} and elsewhere.</p>'.replace('the Canada','Canada') +
         f'<p>Email {EMAIL} to make a privacy request. Review or change your setting below.</p>' + CHOICES)
 REGIONAL = {r for r in PAGES if r.startswith(('/cookie-policy-', '/privacy-statement-'))}
 
@@ -75,7 +76,7 @@ def apply(doc, route):
     footer = doc.select_one('footer .footer-grid')
     if footer:
         footer.clear()
-        footer.append(fragment(f"""<p>Air Purifying Systems · Air purifier guides and comparisons</p>
+        footer.append(fragment(f"""<p>{SITE_NAME} · Air purifier guides and comparisons</p>
 <p>{STATEMENT}</p>
 <nav aria-label="Site information"><a href="/air-purifier-buying-guide/">Buying guide</a> · <a href="/articles/feed.xml">Article feed</a> · <a href="/contact/">Contact</a> · <a href="/disclaimer/">Disclosure and method</a> · <a href="/privacy-policy/">Privacy</a> · <a href="/opt-out-preferences/">Privacy choices</a> · <a href="/terms-and-conditions/">Terms</a></nav>"""))
     for notice in doc.select('.affiliate-notice'):

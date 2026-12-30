@@ -17,7 +17,6 @@ import ui
 HERE = Path(__file__).resolve().parent
 BASE = 'https://airpurify.ing'
 UPDATED = '2026-12-30'
-BRAND = 'Air Purifying Systems'
 ICON = '/assets/uploads/2024/01/airpurifying-fav-icon.svg'
 GUIDE = '/air-purifier-buying-guide/'
 # Only replace identified product placements with the matching product in the US catalog.
@@ -51,6 +50,8 @@ def room_panel():
 <p>We compare published room ratings using an 8 ft ceiling and adjust for your room volume. This is a sizing estimate for particles. Actual delivery depends on fan speed and layout. See the <a href="https://www.epa.gov/indoor-air-quality-iaq/guide-air-cleaners-home">EPA guide to room air cleaners</a>.</p></section>""")
 
 def pathways(doc, path):
+    if path == '/blog/':
+        doc.h1.string = 'Article archive'
     if path == '/':
         doc.select_one('.hero-lead').string = 'Start with your room dimensions. Compare six purifiers at the same air change rate and check the filter each one needs.'
         panel=doc.select_one('.hero-panel')
@@ -172,20 +173,24 @@ def images(root,doc):
 
 def summary(doc,path):
     title = text(doc.h1)
-    first = doc.select_one('.article-intro, .recommendation-intro, .hero-lead, .prose p, .articles-hero .section-intro')
+    if path == '/':
+        return title, doc.select_one('meta[name=description]')['content']
+    first = doc.select_one('.article-intro, .recommendation-intro, .prose p, .articles-hero .section-intro')
     body = text(first).removesuffix(' Use the room calculator') or doc.select_one('meta[name=description]')['content']
     if path == '/products/':
         body='Compare published coverage and features for six air purifiers. Browse the separate equipment and replacement filter directories by name or listing ID.'
     if path.startswith('/products/') and path != '/products/':
         body = title + '. ' + body
-    desc = re.sub(r'\s+',' ',body).strip()
+    desc = re.sub(r'\s+',' ',body).strip().replace(' .', '.')
     if len(desc)>163:
         desc=desc[:159].rsplit(' ',1)[0].rstrip(' ,.-')+'…'
     return title,desc
 
 def metadata(doc,path,info,updated):
     title,desc = info[path]
-    long_title=title + (' | '+BRAND if len(title)<=50 else '')
+    long_title = title
+    if len(title) <= 50 and publisher.SITE_NAME not in title:
+        long_title = f'{title} | {publisher.SITE_NAME}'
     doc.title.string = long_title
     for el in doc.select('meta[property="og:title"],meta[name="twitter:title"]'):
         el['content'] = long_title

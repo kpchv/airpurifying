@@ -1,4 +1,4 @@
-# AirPurify publishing
+# Air Purifying publishing guide
 
 The GitHub repository contains the rendered static site. Cloudflare Pages uses the repository root and an advanced-mode Worker. Preview branches get a different click dataset and noindex responses. The canonical host is `airpurify.ing`.
 
