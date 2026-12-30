@@ -84,10 +84,3 @@ def apply(doc, route):
     if not doc.select_one('main a[data-offer]'):
         return
     doc.main.insert(0, fragment(f'<p class="affiliate-notice">{STATEMENT} <a href="/disclaimer/">How we compare products</a> · <a href="/opt-out-preferences/">Privacy choices</a></p>'))
-    for a in doc.select('main a[data-offer]'):
-        if a.img:
-            a.unwrap()
-        else:
-            a['aria-label'] = a.get_text(' ',strip=True) + ' (paid link)'
-            if not a.select_one('.paid-link'):
-                a.append(fragment(' <small class="paid-link">(paid link)</small>'))

@@ -1849,9 +1849,12 @@ main.shell .section-head{margin:0 0 .7rem}
 main.shell .section-head h2{margin:0}
 main.shell .use-case-chips a{border:0;background:var(--mist);font-size:.94rem;padding:.5rem 1rem;border-radius:1.5rem}
 main.shell .use-case-chips a:hover{background:#e2eef2}
-main.shell a.shop-button[data-offer]{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:48px;line-height:1.2;font-size:1rem;font-weight:650;color:#132b44;background:var(--gold);box-shadow:none;border:0;border-radius:.75rem;text-decoration:none;padding:.8rem 1.35rem;white-space:nowrap;transition:background .15s ease}
-main.shell a.shop-button[data-offer]:hover{background:#ffb21f;transform:none}
-main.shell a.shop-button svg{flex:none}
+main.shell a.shop-button[data-offer]{display:inline-flex;flex-direction:column;align-items:stretch;justify-content:center;gap:.32rem;line-height:1.2;font-size:1rem;font-weight:650;color:#132b44;background:none;box-shadow:none;border:0;border-radius:.75rem;text-decoration:none;padding:0;transform:none}
+main.shell .shop-button .price-face{display:flex;align-items:center;justify-content:center;background:var(--gold);border-radius:.75rem;min-height:48px;padding:.7rem 1.6rem;transition:background .15s ease}
+main.shell .shop-button:hover .price-face{background:#ffb21f}
+main.shell .shop-button small{color:#4b6176;font-size:.81rem;font-weight:500;line-height:1.35}
+main.shell .shop-button:hover small{text-decoration:underline}
+main.shell .shop-actions .detail-link{margin-bottom:1.4rem}
 main.shell :is(.shop-copy,.pick-info,.round-copy) :is(h2,h3) a{text-decoration:none;color:inherit}
 main.shell :is(.shop-copy,.pick-info,.round-copy) :is(h2,h3) a:hover{text-decoration:underline}
 main.shell .capacity{margin:.45rem 0;color:var(--muted);font-size:.94rem;line-height:1.5}
@@ -1887,7 +1890,7 @@ main.shell .pick-info h2{margin:0;font-size:clamp(1.4rem,2.2vw,1.8rem)}
 main.shell .pick-info .capacity{font-size:1rem}
 .shop-actions,.chooser-more{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem 1.5rem}
 .shop-actions{margin-top:1.25rem}
-main.shell .shop-actions .shop-button[data-offer]{min-height:54px;font-size:1.08rem;padding-inline:1.7rem}
+main.shell .shop-actions .shop-button[data-offer]{font-size:1.08rem;min-width:180px}
 .chooser-more{grid-column:1;align-self:start;margin-top:1.15rem;font-size:.93rem}
 .chooser-more a,.detail-link{font-weight:600;text-underline-offset:.2rem}
 .chooser-more a:first-child{text-decoration:none}
@@ -1932,7 +1935,7 @@ main.shell .comparison-row p{margin:.7rem 0 1rem;font-size:1rem;line-height:1.5}
   main.shell .chooser-head h1{font-size:clamp(2rem,4vw,2.8rem)}
   .chooser.interactive{grid-template-columns:1fr 1fr;column-gap:3%}
   .room-options span{font-size:.74rem}
-  main.shell .shop-actions .shop-button[data-offer]{font-size:1rem;padding:1rem}
+  main.shell .shop-actions .shop-button[data-offer]{font-size:1rem}
   .shop-actions,.chooser-more{gap:1rem}
   main.shell .shop-grid{gap:1.35rem .8rem}
   main.shell .shop-copy h3{font-size:1.12rem}
@@ -1949,7 +1952,7 @@ main.shell .comparison-row p{margin:.7rem 0 1rem;font-size:1rem;line-height:1.5}
   .pick-info{margin-top:1rem;text-align:center}
   main.shell .pick-info .pick-note{display:none}
   .shop-actions,.chooser-more{justify-content:center;align-self:stretch;margin-top:.7rem;gap:.75rem 1rem;font-size:.9rem}
-  main.shell .shop-actions .shop-button[data-offer]{font-size:1rem;padding:.8rem 1.15rem;min-height:48px}
+  main.shell .shop-actions .shop-button[data-offer]{font-size:1rem}
   main.shell .chooser-more{font-size:.86rem}
   main.shell .spot-info .content-header{margin:.8rem 0 .65rem}
   main.shell .spot-info .shop-button[data-offer]{width:100%;margin-top:.65rem}
@@ -1972,7 +1975,7 @@ main.shell .comparison-row p{margin:.7rem 0 1rem;font-size:1rem;line-height:1.5}
 }
 @media(max-width:370px){
   .room-options span{font-size:.65rem}
-  main.shell .shop-actions .shop-button[data-offer]{padding:.8rem .85rem}
+  main.shell .shop-actions .shop-button[data-offer]{min-width:140px}
   .shop-actions{gap:.65rem}
   main.shell .chooser-more{gap:.5rem;font-size:.8rem}
 }
@@ -2023,3 +2026,12 @@ main.shell .filter-toggle{background:#edf3f7;color:#1b3c58;font:inherit;font-wei
 }
 main.shell .model-gallery .photo-link:focus-visible{outline:3px solid #265ab6}
 main.shell .product-filter-controls .is-search input{width:100%;min-width:0}
+
+/* One persistent disclosure stays in view even late in a long directory. */
+body.with-offers .site-header{position:relative}
+body.with-offers main.shell .affiliate-notice{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);font-size:.875rem;line-height:1.35;padding:.6rem 0}
+body.with-offers main.shell .shop-button[data-offer]{min-width:min(100%,150px)}
+@media(max-width:750px){
+  body.with-offers main.shell .affiliate-notice{font-size:.8125rem}
+  html{scroll-padding-top:5rem}
+}

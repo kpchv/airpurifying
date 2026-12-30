@@ -65,14 +65,13 @@ def gallery(link, hero=False, eager=False):
 def action(link):
     name = name_for(link)
     search = link['data-offer'].startswith('search-')
-    label = 'Search Amazon' if search else 'View on Amazon'
+    destination = 'in Amazon search results' if search else 'on Amazon'
     link.clear()
     link['class'] = ['btn','shop-button']
-    link['aria-label'] = f'{label} — {name} (paid link, opens a new tab)'
-    link.append(label)
-    link.append(html('<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" '
-                     'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-                     '<path d="M5 15 15 5 M5 5h10v10"/></svg>'))
+    link['aria-label'] = f'View price {destination} for {name} (opens a new tab)'
+    caption = 'View on Amazon · search results' if search else 'View on Amazon'
+    link.append(html('<span class="price-face">View price</span>'))
+    link.append(html(f'<small>{caption}</small>'))
     return link.extract()
 
 
@@ -250,6 +249,7 @@ def article(doc, path):
         note = parent.find_previous_sibling('p')
         note.find_previous_sibling('h2').decompose()
         note['class'] = ['match-note']
+        note.string = 'Check the exact model and filter bundle before ordering.'
         section.append(note.extract())
         parent.decompose()
     section['class'] = ['model-results']
@@ -277,9 +277,10 @@ def apply(doc, path):
     for tag, attr in [('link[rel=stylesheet]', 'href'), ('script[src="/assets/site.js"]','src')]:
         for el in doc.select(tag):
             if el[attr].startswith('/assets/'):
-                el[attr] += '?v=gallery1'
+                el[attr] += '?v=gallery2'
     if not doc.select_one('a[data-offer]'):
         return
+    doc.body['class'].append('with-offers')
     notice = doc.select_one('.affiliate-notice')
     notice.replace_with(html('<p class="affiliate-notice">As an Amazon Associate I earn from qualifying purchases. '
                              '<a href="/disclaimer/">Disclosure</a></p>'))

@@ -99,6 +99,10 @@ def check_layout(site, page):
         page.goto(site.origin + path)
         expect(page.locator("main h1")).to_have_count(1)
         page.evaluate("""async () => {
+          for (const a of document.querySelectorAll('main .shop-button')) {
+            if (a.querySelector('.price-face')?.textContent !== 'View price' || !a.querySelector('small')?.textContent.startsWith('View on Amazon') || !a.getAttribute('aria-label')?.includes('Amazon'))
+              throw new Error('Unclear action: ' + a.href);
+          }
           const images = Array.from(document.querySelectorAll('main img'));
           images.forEach(img => img.loading = 'eager');
           await Promise.allSettled(images.map(img => img.decode()));
@@ -193,6 +197,11 @@ def check_catalog(site, page):
     page.goto(site.origin + "/products/")
     visible = page.locator("[data-product-item]:visible")
     total = visible.count()
+    visible.last.scroll_into_view_if_needed()
+    notice = page.locator("main .affiliate-notice")
+    expect(notice).to_be_in_viewport()
+    expect(notice).to_contain_text("As an Amazon Associate")
+    page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
     # Each listing must open its own product, even outside the comparison grid.
     mismatches = visible.evaluate_all("""cards => cards.filter(card => {
         const links = card.querySelectorAll('a[data-offer][data-position="catalog"]');
