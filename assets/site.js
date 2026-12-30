@@ -433,3 +433,11 @@
   if (['feature','room','use'].some(key => params.has(key))) expand(true);
   toggle.addEventListener('click', () => expand(toggle.getAttribute('aria-expanded') !== 'true'));
 })();
+
+// Keep the original shopping links usable when no fresh US offer is available.
+if (location.hostname === "airpurify.ing" && document.querySelector('a[href^="https://www.amazon.com/dp/"]')) {
+    const prices = document.createElement("script");
+    prices.src = "/affiliate-prices.js?page=" + encodeURIComponent(location.pathname);
+    prices.referrerPolicy = "no-referrer";
+    document.head.append(prices);
+}
