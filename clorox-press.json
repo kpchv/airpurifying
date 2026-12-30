@@ -1,0 +1,57 @@
+{
+  "source": "https://cloroxhomeappliances.com/learn/press-room",
+  "pressKit": "https://cloroxhomeappliances.com/content/press_kits/Clorox-Home-Appliances-Digital-Press-Kit-2025.zip",
+  "notes": "From the 2025 press kit. Match each room name to the model printed on its press sheet. The smart model uses only the embedded product image on the Alexa Large sheet. Other shots use web encodings of the supplied photographs and illustrations. No air quality graphics or claims badges.",
+  "models": {
+    "B098C92GSK": {
+      "model": "11010",
+      "images": [
+        {
+          "source": "Clorox Large Room Air Purifier.jpg",
+          "src": "/assets/models/clorox-11010-1.webp",
+          "alt": "Clorox 11010 with top display and square grille, shown with airflow illustration"
+        },
+        {
+          "source": "Clorox Large Room AP Lifestyle 2.jpg",
+          "src": "/assets/models/clorox-11010-2.webp",
+          "alt": "Clorox 11010 in a living room beside a golden retriever"
+        },
+        {
+          "source": "Clorox Large Room AP Lifestyle 1.jpg",
+          "src": "/assets/models/clorox-11010-3.webp",
+          "alt": "Clorox 11010 next to a bed at night"
+        },
+        {
+          "source": "Clorox Large Room AP Lifestyle 3.jpg",
+          "src": "/assets/models/clorox-11010-4.webp",
+          "alt": "Clorox 11010 next to a sofa in a family room"
+        }
+      ]
+    },
+    "B09P1TRMHL": {
+      "model": "11030",
+      "images": [
+        {
+          "source": "Clorox Medium Room Air Purifier.jpg",
+          "src": "/assets/models/clorox-11030-1.webp",
+          "alt": "Clorox 11030 with rounded front and top controls"
+        },
+        {
+          "source": "Clorox Medium Room AP Lifestyle.jpg",
+          "src": "/assets/models/clorox-11030-2.webp",
+          "alt": "Clorox 11030 beside a living room window"
+        }
+      ]
+    },
+    "B09N5B7VW1": {
+      "model": "11011",
+      "images": [
+        {
+          "source": "Clorox Alexa Large Room Air Purifier.pdf (image 30)",
+          "src": "/assets/models/clorox-11011-1.jpg",
+          "alt": "Clorox 11011 smart large room purifier with top controls and front indicator"
+        }
+      ]
+    }
+  }
+}

@@ -30,7 +30,10 @@
         controls.hidden = images.length < 2;
         controls.querySelector('span').textContent = (index + 1) + ' / ' + images.length;
       }
-      if (!current) frame.parentElement.classList.remove('with-gallery');
+      if (!current) {
+        frame.parentElement.classList.remove('with-gallery');
+        frame.dispatchEvent(new Event('galleryempty', { bubbles:true }));
+      }
     };
     for (const img of [...images]) {
       const failed = () => {
@@ -62,6 +65,7 @@
   if (!toggle) return;
   toggle.hidden = false;
   const expand = state => toggle.setAttribute('aria-expanded', String(state));
-  if (location.hash) expand(true);
+  const params = new URLSearchParams(location.hash.slice(1));
+  if (['feature','room','use'].some(key => params.has(key))) expand(true);
   toggle.addEventListener('click', () => expand(toggle.getAttribute('aria-expanded') !== 'true'));
 })();

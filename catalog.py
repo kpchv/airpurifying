@@ -4,6 +4,7 @@ The editorial catalog is keyed by the exact US ASIN already present in the
 export. Unknown records may be browsed, but never inherit a recommendation.
 """
 import re
+from listing_notes import NOTES as LISTING_NOTES
 from html import escape
 from urllib.parse import urlsplit
 from bs4 import BeautifulSoup
@@ -93,30 +94,30 @@ B09S2W8VBB AROEVE MK04
 B0852WHL15 AZEUS air purifier with UV
 B08KPJCDN6 Blueair Blue Pure 511
 B0BHKRHHXZ CADPXS Shield-550 air scrubber
-B098C92GSK Clorox air purifier, large model
-B09P1TRMHL Clorox air purifier, medium model
-B09N5B7VW1 Clorox smart air purifier
+B098C92GSK Clorox 11010 large room air purifier
+B09P1TRMHL Clorox 11030 medium room air purifier
+B09N5B7VW1 Clorox 11011 smart large room air purifier
 B0C6RHGZNK Conair rechargeable air purifier
 B0CDKHKBHD Coway Airmega 100
 B077JSQR6Q Crane air purifier with UV
-B0BFB54CPR Dayette air purifier with sensor
-B0C7VVRSRR Dayette Wi-Fi air purifier
+B0BFB54CPR Dayette AP301 air purifier
+B0C7VVRSRR Dayette AP402 Wi-Fi air purifier
 B0C236ZB9T FULMINARE portable air purifier
 B0CNV95DJT FULMINARE air purifier with timer
 B07GBL679N GermGuardian AC4825W
-B0C3QQMMRJ GoveeLife Mini
+B0C3QQMMRJ GoveeLife Mini H7126
 B000R2WEJQ Hamilton Beach TrueAir
 B075ZZND8B HATHASPACE HSP001
 B08XWQ5XG6 HATHASPACE HSP003
 B07Z1S4SY4 Air purifier with air quality sensor
 B09Q8X774X Homvana air purifier
 B0CRZDS45X Hunter HP800
-B0BRCXL53N Jafanda tabletop air purifier
-B0B461L34Z Jafända air purifier with night light
-B0BS33VXS7 Kenmore PM4030
+B0BRCXL53N Jafända JF100 tabletop air purifier
+B0B461L34Z Jafända JF260 air purifier
+B0BS33VXS7 Kenmore PM4030 Smart 2300e
 B09S39ZJX9 KIKI PURE M1
 B08BR1CR78 Levoit tabletop air purifier
-B09NBXDXJW Levoit Core 200S
+B09NBXDXJW Levoit Core 200S, black
 B09GTRVJQM Levoit Core Mini-P
 B08L73QL1V Levoit Core 300S-P
 B071D58ZY5 Levoit air purifier with optional night light
@@ -124,10 +125,10 @@ B07X25BNBR Levoit Vital 100
 B08131HFSG Levoit Core P350
 B0BYDD9DPL MELEDEN GL2103
 B07T8ZQHN2 MIKO air purifier
-B08PJQ3MWB MOOKA air purifier with night light
+B08PJQ3MWB MOOKA B-D02L air purifier
 B0CKVYDF32 MOOKA M02
-B0C1MPDTG7 MORENTO air purifier with PM2.5 display
-B0CMTMJ5TV MORENTO Wi-Fi air purifier
+B0C1MPDTG7 MORENTO HY4866 air purifier
+B0CMTMJ5TV MORENTO HY4866-WF Wi-Fi air purifier
 B08ND7C7P4 MSA3 air purifier
 B0BRQRJMWG NuWave portable air purifier
 B07QPW9HL6 NuWave OxyPure
@@ -367,6 +368,13 @@ def detail(doc, route):
             f'<p>Match the listing to model <strong>{model}</strong>. These figures come from the <a href="{url}">{name} manufacturer specifications</a>. '
             'Check the filter supplied with the exact version you select.</p>'
             f'{shopping(asin)}<p>Compare with <a href="{ROUTES[oid]}">{oname}</a> at {osize} ft² using the same air change rate.</p>')
+    elif asin in LISTING_NOTES:
+        label.string = "Model details"
+        summary, source = LISTING_NOTES[asin]
+        put(prose, f'<p>{escape(summary)}</p>{shopping(asin)}'
+            f'<h2>Check the exact version</h2><p>Match Amazon listing ID <strong>{asin}</strong> to the '
+            f'<a href="{escape(source)}">{escape(title)} manufacturer specifications</a>. Bundles and spare filters can vary.</p>'
+            '<p>Compare with <a href="/products/">other purifiers and room sizes</a>.</p>')
     elif asin in ACCESSORIES:
         label.string = "Replacement filter"
         put(prose, f'<p>This listing is for a replacement filter. Match the model number on your purifier and the part code printed on the old filter to the seller’s compatibility list. Check the pack count and whether a prefilter is included.</p>'

@@ -292,6 +292,7 @@ UI_JS = r"""(() => {
       room: controls.querySelector('[data-product-room]'),
       feature: controls.querySelector('[data-product-feature]')
     };
+    const photos = root.querySelector('[data-with-photos]');
     const empty = root.querySelector('[data-product-empty]');
     const summary = root.querySelector('[data-product-summary]');
     const items = [...root.querySelectorAll('[data-product-item]')].map(card => {
@@ -309,13 +310,18 @@ UI_JS = r"""(() => {
       const query = normalize(fields.q?.value);
       let count = 0;
       for (const {card, tags, text} of items) {
-        card.hidden = !matches(text, query) || Object.entries(tags).some(([key, tags]) => {
+        card.hidden = (photos?.checked && !card.querySelector('[data-gallery] img')) ||
+          !matches(text, query) || Object.entries(tags).some(([key, tags]) => {
           const value = fields[key]?.value;
           return value && !tags.split('|').includes(value);
         });
         if (!card.hidden) count++;
       }
       for (const grid of grids) {
+        if (grid.classList.contains('shop-list')) {
+          grid.classList.toggle('shop-grid', !!photos?.checked);
+          grid.classList.toggle('photo-results', !!photos?.checked);
+        }
         grid.hidden = !grid.querySelector('[data-product-item]:not([hidden])');
         const heading = grid.previousElementSibling;
         if (heading?.matches('[data-product-heading]')) heading.hidden = grid.hidden;
@@ -328,6 +334,7 @@ UI_JS = r"""(() => {
     // filter terms to the server.
     const restore = () => {
       const params = new URLSearchParams(location.hash.slice(1));
+      if (photos) photos.checked = params.get('photos') === '1';
       for (const [key, field] of Object.entries(fields)) {
         if (!field) continue;
         field.value = params.get(key) || '';
@@ -338,6 +345,7 @@ UI_JS = r"""(() => {
     const change = () => {
       filter();
       const params = new URLSearchParams();
+      if (photos?.checked) params.set('photos', '1');
       for (const [key, field] of Object.entries(fields)) {
         if (field?.value.trim()) params.set(key, field.value.trim());
       }
@@ -348,11 +356,19 @@ UI_JS = r"""(() => {
     for (const field of Object.values(fields)) {
       if (field) field.addEventListener(field.tagName === 'SELECT' ? 'change' : 'input', change);
     }
-    controls.querySelector('[data-product-reset]')?.addEventListener('click', () => {
+    if (photos) {
+      photos.addEventListener('change', change);
+      photos.closest('label').hidden = false;
+      root.addEventListener('galleryempty', filter);
+    }
+    const reset = () => {
+      if (photos) photos.checked = false;
       for (const field of Object.values(fields)) if (field) field.value = '';
       change();
-      fields.q?.focus();
-    });
+      fields.q?.focus({preventScroll:true});
+      controls.scrollIntoView({block:'nearest',behavior:'instant'});
+    };
+    root.querySelectorAll('[data-product-reset],[data-clear-all]').forEach(button => button.addEventListener('click', reset));
     window.addEventListener('hashchange', restore);
     restore();
     controls.hidden = false;

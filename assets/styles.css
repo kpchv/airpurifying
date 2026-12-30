@@ -2035,3 +2035,41 @@ body.with-offers main.shell .shop-button[data-offer]{min-width:min(100%,150px)}
   body.with-offers main.shell .affiliate-notice{font-size:.8125rem}
   html{scroll-padding-top:5rem}
 }
+
+/* A compact catalog row expands to a full gallery when browsing by photo. */
+main.shell .catalog-display{display:flex;align-items:center;justify-content:space-between;gap:.3rem .6rem;flex-wrap:wrap;margin:.45rem 0 0}
+main.shell .catalog-display .product-filter-summary{margin:0;float:none;color:var(--muted)}
+main.shell .photo-choice{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;font-size:.92rem;font-weight:600;color:var(--ink);cursor:pointer}
+main.shell .photo-choice input{width:1.15rem;height:1.15rem;margin:0;accent-color:var(--brand);cursor:inherit}
+main.shell .reset-inline{background:none;border:none;color:var(--brand);font:inherit;text-decoration:underline;text-underline-offset:.2em;min-height:44px;padding:0 .25rem}
+main.shell .shop-list.photo-results{display:grid}
+main.shell .photo-results .row-card{--frame:clamp(210px,19vw,265px);margin:0;padding:0;border:0;flex-wrap:nowrap;align-items:stretch;justify-content:start;gap:1rem}
+main.shell .photo-results .shop-copy{flex:none;align-self:start}
+main.shell .photo-results h3{font-size:1.2rem}
+main.shell .photo-results .model-gallery{width:100%}
+main.shell .photo-results .gallery-controls{inset:auto .7rem .7rem auto}
+main.shell .photo-results .gallery-controls button{width:44px}
+main.shell .photo-results .row-card>.shop-button[data-offer]{width:100%;margin-top:auto}
+main.shell .photo-action{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+main.shell figure.kenmore{background:#ded6cf}
+main.shell figure.kenmore .photo-link img{padding:0;mix-blend-mode:normal}
+main.shell figure.kenmore .photo-link img[src$="-app.png"]{height:min(76%,225px);width:auto;margin:0 auto;position:relative;top:7%}
+main.shell .shop-list:not(.photo-results) .row-card.with-gallery .model-gallery:has(.gallery-controls){--frame:180px;padding-bottom:48px}
+main.shell .shop-list:not(.photo-results) .kenmore .photo-link{padding-top:1.45rem}
+main.shell figure.clorox{background:#f6f7f8}
+main.shell figure.clorox figcaption{font-size:.68rem;max-width:45%;background:#fffffff2;border-radius:4px;padding:.18rem .35rem}
+main.shell .shop-list:not(.photo-results) figure.clorox figcaption{max-width:100%;left:0;top:0;width:100%;font-size:.61rem;padding:.1rem .15rem;text-align:center}
+main.shell figure.clorox .photo-link img{padding:.6rem .5rem 1.8rem;mix-blend-mode:multiply}
+main.shell figure.clorox .photo-link img:not(:first-child){padding:0;object-fit:contain;mix-blend-mode:normal}
+main.shell .photo-results .row-card figure.model-gallery figcaption{bottom:.6rem;top:auto;left:.7rem;border-radius:4px;padding:.2rem .35rem}
+main.shell .photo-results .row-card figure.kenmore figcaption{font-size:.69rem}
+main.shell .product-filter-root .row-card .photo-link:focus-visible{outline-offset:-3px}
+main.shell .catalog-display .photo-choice{margin-right:.25rem}
+main.shell .shop-list:not(.photo-results) figure.clorox .photo-link img{padding:1.75rem .4rem .1rem}
+main.shell .shop-list:not(.photo-results) .row-card .gallery-controls{left:50%;right:auto;transform:translateX(-50%)}
+main.shell .shop-list:not(.photo-results) .row-card .gallery-controls span{font-size:.72rem}
+main.shell .shop-list:not(.photo-results) .row-card .gallery-controls button{width:38px}
+main.shell .shop-list:not(.photo-results) .row-card .shop-copy{min-width:0;flex-basis:9rem}
+main.shell .product-filter-controls{scroll-margin-block:1rem}
+main.shell .product-filter-controls :is(input,button,select){scroll-margin-top:1rem}
+main.shell .catalog-display .photo-choice:has(:checked){color:var(--brand)}

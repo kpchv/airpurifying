@@ -107,3 +107,12 @@ for label, record in PRESS.items():
         SEARCH_PHOTOS['search-' + re.sub('[^a-z0-9]+','-', label.lower())] = photos
     else:
         LAUNCHES[label] = photos
+
+KENMORE = json.loads(Path(__file__).with_name('kenmore-press.json').read_text())
+CAPTIONS = {image['src']:image['alt'] for image in KENMORE['images']}
+PHOTOS[KENMORE['asin']] = list(CAPTIONS)
+
+CLOROX = json.loads(Path(__file__).with_name('clorox-press.json').read_text())['models']
+for asin, details in CLOROX.items():
+    PHOTOS[asin] = [image['src'] for image in details['images']]
+    CAPTIONS.update({image['src']:image['alt'] for image in details['images']})

@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from bs4 import BeautifulSoup
 import catalog
-from product_photos import PHOTOS, SEARCH_PHOTOS
+from product_photos import CAPTIONS, CLOROX, KENMORE, PHOTOS, SEARCH_PHOTOS
 
 
 def html(markup):
@@ -31,6 +31,10 @@ def photo_link(link):
     target.clear()
     target['class'] = ['photo-link']
     target['data-photo-link'] = ''
+    # Keep the image description available alongside the destination.
+    target.attrs.pop('aria-label', None)
+    destination = 'Amazon search' if link['data-offer'].startswith('search-') else 'Amazon'
+    target.append(html(f'<span class="photo-action">View price on {destination} in a new tab. </span>'))
     return target
 
 
@@ -49,7 +53,8 @@ def gallery(link, hero=False, eager=False):
     for i, url in enumerate(photos):
         view = ' class="room-photo"' if 'Blue211i-Gallery' in url or 'Blue211i-Body' in url else ''
         loading = 'eager' if not i and eager else 'lazy'
-        dest.append(html(f'<img src="{escape(url)}" data-asin="{key}" alt="{name}, view {i+1} of {len(photos)}" '
+        alt = escape(CAPTIONS.get(url, name_for(link) + (f', view {i+1} of {len(photos)}' if len(photos)>1 else '')))
+        dest.append(html(f'<img src="{escape(url)}" data-asin="{key}" alt="{alt}" '
                          f'decoding="async" loading="{loading}"{view}{" hidden" if i else ""}>'))
     if len(photos) > 1:
         frame.append(html(f"""<div class="gallery-controls" hidden>
@@ -59,6 +64,12 @@ def gallery(link, hero=False, eager=False):
         </div>"""))
     if photos[0].startswith('/assets/models/coway-'):
         frame.append(html('<figcaption>Photo by Coway</figcaption>'))
+    if key in CLOROX:
+        frame['class'].append('clorox')
+        frame.append(html('<figcaption>Clorox Home Appliances</figcaption>'))
+    if key == KENMORE['asin']:
+        frame['class'].append('kenmore')
+        frame.append(html('<figcaption>Kenmore · 2023</figcaption>'))
     return frame
 
 
@@ -156,6 +167,15 @@ def directory(doc):
     search.find('input')['placeholder'] = 'Brand, model or ID'
     search.insert_after(html('<button hidden type="button" class="filter-toggle" aria-expanded="false">Filters</button>'))
     root.select_one('[data-product-heading]').string = 'Compare room coverage'
+    summary = root.select_one('[data-product-summary]')
+    bar = html('''<div class="catalog-display">
+      <label class="photo-choice" hidden><input type="checkbox" data-with-photos> With photos</label>
+    </div>''')
+    summary.insert_before(bar)
+    bar.append(summary.extract())
+    empty = root.select_one('[data-product-empty]')
+    empty.string = 'No products match these filters. '
+    empty.append(html('<button type="button" class="reset-inline" data-clear-all>Show all products</button>'))
     for i, grid in enumerate(doc.select('.product-grid')):
         grid['class'].append('shop-list' if i else 'shop-grid')
         for j, card in enumerate(grid.select('.product-card')):
@@ -277,7 +297,7 @@ def apply(doc, path):
     for tag, attr in [('link[rel=stylesheet]', 'href'), ('script[src="/assets/site.js"]','src')]:
         for el in doc.select(tag):
             if el[attr].startswith('/assets/'):
-                el[attr] += '?v=gallery2'
+                el[attr] += '?v=gallery3'
     if not doc.select_one('a[data-offer]'):
         return
     doc.body['class'].append('with-offers')

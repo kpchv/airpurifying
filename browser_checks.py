@@ -215,6 +215,21 @@ def check_catalog(site, page):
     assert not mismatches, f"Missing or mismatched catalog links: {mismatches[:5]}"
     if page.locator('.filter-toggle').is_visible():
         page.locator('.filter-toggle').click()
+    photos = page.locator("[data-with-photos]")
+    photos.check()
+    with_photos = visible.count()
+    assert 0 < with_photos < total
+    expect(visible.locator("[data-gallery]")).to_have_count(with_photos)
+    page.reload()
+    expect(photos).to_be_checked()
+    expect(visible).to_have_count(with_photos)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+    page.locator("input[data-product-search]").fill("nonexistent-999999")
+    page.locator("[data-clear-all]").click()
+    expect(photos).not_to_be_checked()
+    expect(visible).to_have_count(total)
+    if page.locator('.filter-toggle[aria-expanded="false"]').is_visible():
+        page.locator('.filter-toggle').click()
     page.locator("[data-product-use-case]").select_option("filter")
     count = visible.count()
     assert 0 < count < total, "Accessory filter did not narrow the catalog"

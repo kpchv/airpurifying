@@ -1407,10 +1407,37 @@
   <url>
     <loc>https://airpurify.ing/products/</loc>
     <image:image>
+      <image:loc>https://airpurify.ing/assets/models/clorox-11010-1.webp</image:loc>
+    </image:image>
+    <image:image>
+      <image:loc>https://airpurify.ing/assets/models/clorox-11010-2.webp</image:loc>
+    </image:image>
+    <image:image>
+      <image:loc>https://airpurify.ing/assets/models/clorox-11010-3.webp</image:loc>
+    </image:image>
+    <image:image>
+      <image:loc>https://airpurify.ing/assets/models/clorox-11010-4.webp</image:loc>
+    </image:image>
+    <image:image>
+      <image:loc>https://airpurify.ing/assets/models/clorox-11011-1.jpg</image:loc>
+    </image:image>
+    <image:image>
+      <image:loc>https://airpurify.ing/assets/models/clorox-11030-1.webp</image:loc>
+    </image:image>
+    <image:image>
+      <image:loc>https://airpurify.ing/assets/models/clorox-11030-2.webp</image:loc>
+    </image:image>
+    <image:image>
       <image:loc>https://airpurify.ing/assets/models/coway-airmega-200m-1.png</image:loc>
     </image:image>
     <image:image>
       <image:loc>https://airpurify.ing/assets/models/coway-airmega-200m-2.png</image:loc>
+    </image:image>
+    <image:image>
+      <image:loc>https://airpurify.ing/assets/models/kenmore-pm4030-app.png</image:loc>
+    </image:image>
+    <image:image>
+      <image:loc>https://airpurify.ing/assets/models/kenmore-pm4030.png</image:loc>
     </image:image>
     <image:image>
       <image:loc>https://airpurify.ing/assets/uploads/2024/01/01.00_S3_1122LAP-V201S-WUS_2022-12-08_02.jpg.webp</image:loc>

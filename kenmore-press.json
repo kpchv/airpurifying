@@ -1,0 +1,11 @@
+{
+  "asin": "B0BS33VXS7",
+  "model": "Kenmore SMART 2300e PM4030",
+  "source": "https://kenmorefloorcare.com/product_images/houseware/PRESS/NYC_Preview_Show_2023_Press%20Kit.pdf#page=24",
+  "product": "https://kenmorefloorcare.com/products/air-purifiers/kenmore-smart-2300e-air-purifier-with-silentclean-hepa-technology.html",
+  "use": "Original supplied artwork from the 2023 editorial press kit, pages 24 and 25. Credit Kenmore. The app illustration shows the interface at publication.",
+  "images": [
+    {"object": "X16", "src": "/assets/models/kenmore-pm4030.png", "alt": "White Kenmore PM4030 with front display, side vents and black top grille"},
+    {"object": "X17", "src": "/assets/models/kenmore-pm4030-app.png", "alt": "Kenmore PM4030 app illustration from 2023, showing air quality and fan controls"}
+  ]
+}

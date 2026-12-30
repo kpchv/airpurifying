@@ -19,7 +19,7 @@ SOURCES = {
     'cdc': ('CDC health care environmental infection control guidance', 'https://www.cdc.gov/infection-control/hcp/environmental-control/recommendations.html'),
     'schools': ('EPA school air quality reference guide', 'https://www.epa.gov/iaq-schools/reference-guide-indoor-air-quality-schools'),
     'core': ('Levoit Core 300-P specifications', 'https://levoit.com/collections/fsa-hsa/products/core300-p-air-purifier'),
-    'blue': ('Blueair Blue Pure 211i Max specifications', 'https://www.blueair.com/products/blue-pure-211i-max.html'),
+    'blue': ('Blueair Blue Pure 211i Max specifications', 'https://www.blueair.com/products/blue-pure-211i-max'),
     'mighty': ('Coway Mighty AP-1512HH specifications', COWAY + 'mighty-ap-1512hh'),
     'smart': ('Coway connected Airmega specifications', COWAY + 'airmega-ap-1512hhs-ap-1519p'),
     '200m': ('Coway Airmega 200M specifications', COWAY + 'airmega-200m'),
