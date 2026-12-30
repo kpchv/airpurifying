@@ -62,6 +62,17 @@ def room_panel():
 <output aria-live="polite"></output><div data-matches hidden>{picks}</div>
 <p>We compare published room ratings using an 8 ft ceiling and adjust for your room volume. This is a sizing estimate for particles. Actual delivery depends on fan speed and layout. See the <a href="https://www.epa.gov/indoor-air-quality-iaq/guide-air-cleaners-home">EPA guide to room air cleaners</a>.</p></section>""")
 
+def filter_panel():
+    return publisher.fragment("""<section class="guide-tools" id="filter-cost" data-filter-cost>
+<h2>How much will filters cost each year?</h2>
+<p>Enter the price of one complete replacement set for your model, the replacement interval from its manual and the number of identical purifiers. Divide a multipack price by the number of complete sets first.</p>
+<div class="room-inputs" data-filter-fields hidden>
+<label>Set price (USD)<input type="number" min="0.01" max="99999" step="0.01" required inputmode="decimal"></label>
+<label>Months per set<input type="number" min="1" max="60" step="any" required inputmode="decimal"></label>
+<label>Purifiers<input type="number" value="1" min="1" max="100" step="1" required inputmode="numeric"></label></div>
+<output aria-live="polite"></output>
+<p>Annual average = set price × 12 ÷ months per set × purifiers. This spreads the cost over the filter’s life. Your actual purchase dates and filter life may vary. Electricity and separately replaced parts are excluded.</p></section>""")
+
 def pathways(doc, path):
     if path == '/blog/':
         doc.h1.string = 'Article archive'
@@ -73,8 +84,9 @@ def pathways(doc, path):
         panel.append(publisher.fragment(f'<p class="hero-panel-title">How much airflow do you need?</p><p>A 12 × 15 ft bedroom with an 8 ft ceiling needs about 116 CFM for 4.8 air changes per hour.</p><a class="section-link" href="{GUIDE}#room-size">Calculate for your room →</a>'))
     if path == GUIDE:
         # Keep the calculator directly accessible from the first screen of the guide.
-        doc.select_one('.article-intro').append(publisher.fragment(' <a href="#room-size">Use the room calculator</a>'))
+        doc.select_one('.article-intro').append(publisher.fragment(' <a href="#room-size">Size your room</a> or <a href="#filter-cost">estimate filter costs</a>'))
         doc.select_one('main .prose').insert(0,room_panel())
+        doc.select_one('main .prose').insert(1,filter_panel())
     if path in ROUNDUP_SEARCHES:
         pending = set(ROUNDUP_SEARCHES[path])
         for p in doc.select('.prose > p'):

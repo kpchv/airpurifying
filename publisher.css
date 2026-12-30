@@ -22,3 +22,5 @@ main .guide-tools output{display:block;font-weight:600;line-height:1.55}
 main [data-room-area]{display:inline-block;margin-inline-end:1rem;padding-block:.5rem}
 main .prose table{display:block;max-width:100%;overflow-x:auto}
 main .prose td,main .prose th{padding:.5rem .75rem;vertical-align:top}
+main [data-filter-fields][hidden]{display:none!important}
+main [data-filter-cost] output{border-left:.25rem solid #1c6577;padding:.45rem .8rem;background:#fff}

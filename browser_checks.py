@@ -188,6 +188,13 @@ def check_room_calculator(site, page):
     panel.locator("input").first.fill("")
     expect(panel.locator("[data-matches]")).to_be_hidden()
 
+    costs = page.locator("[data-filter-cost]")
+    for field, value in zip(costs.locator("input").all(), ("23.25", "6", "2"), strict=True):
+        field.fill(value)
+    expect(costs.locator("output")).to_contain_text("$93.00 per year")
+    costs.locator("input").nth(1).fill("0")
+    expect(costs.locator("output")).to_contain_text("Enter a positive price")
+
 
 def check_preferences(site, page):
     assert not site.events, "Unexpected count before any click"

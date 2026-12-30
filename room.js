@@ -26,3 +26,23 @@
   panel.addEventListener('input',show);
   show();
 })();
+
+(() => {
+  const panel = document.querySelector('[data-filter-cost]');
+  if (!panel) return;
+  const fields = [...panel.querySelectorAll('input')];
+  const output = panel.querySelector('output');
+  const usd = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'});
+  const show = () => {
+    if (fields.some(input => !input.validity.valid || !(input.valueAsNumber > 0))) {
+      output.textContent = 'Enter a positive price, 1 to 60 months and a whole number of purifiers (1 to 100).';
+      return;
+    }
+    const [set, months, units] = fields.map(input => input.valueAsNumber);
+    const annual = set * 12 * units / months;
+    output.textContent = usd.format(annual) + ' per year · ' + usd.format(annual / 12) + ' per month on average';
+  };
+  panel.querySelector('[data-filter-fields]').hidden = false;
+  panel.addEventListener('input', show);
+  show();
+})();

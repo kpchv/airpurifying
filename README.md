@@ -34,3 +34,7 @@ checks, and remaining editorial improvements.
 - Root directory: repository root
 
 The project is fully static and ready for GitHub + Cloudflare Pages deployment.
+
+## Room and filter calculator
+
+The buying guide uses room dimensions to estimate clean air delivery. The optional replacement cost tool uses a price per complete filter set, replacement interval and number of identical units. Reader inputs stay in the page. Edit the markup in `publish_site.py` and the calculations in `room.js`, regenerate the export and run `validate_site.py` and the browser checks.
