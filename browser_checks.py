@@ -20,7 +20,9 @@ from playwright.sync_api import expect, sync_playwright
 
 
 PREFERENCES = "/opt-out-preferences/"
-PUBLIC = {"/", "/recommendations/", "/products/", PREFERENCES}
+ALLERGIES = "/hepa-air-purifiers-for-allergies/"
+PUBLIC = {"/", "/recommendations/", "/products/", PREFERENCES, ALLERGIES,
+          "/hepa-air-purifiers-for-hospitals/", "/how-air-purifiers-help-alleviate-allergies/"}
 WIDTHS = (320, 390, 1024, 1366)
 EVENT = "/events/affiliate"
 
@@ -65,6 +67,9 @@ class Replay:
         if path == EVENT:
             self.events.append(request)
             return route.fulfill(status=204)
+        if path == "/affiliate-prices.js" and request.resource_type == "script":
+            # Keep tests independent of price availability and external services.
+            return route.fulfill(content_type="application/javascript", body="")
         asset = path.startswith("/assets/") and ".." not in path.split("/")
         if request.method != "GET" or not (asset or path in self.pages or path == "/search-index.json"):
             self.errors.append(f"Unexpected {request.method} {path}")
@@ -116,6 +121,15 @@ def check_layout(site, page):
             failures = page.evaluate("""() => {
               const bad = [];
               if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('page overflow');
+              const guide = document.querySelector('main .recommendation-page, main .article-page');
+              if (guide) {
+                const cards = guide.querySelectorAll('.rec-product-card, .comparison-row');
+                if (!cards.length) bad.push('no product cards');
+                for (const card of cards) {
+                  const link = card.querySelector('a.shop-button[data-offer], a.section-link[href^="https://"]');
+                  if (!link?.getClientRects().length) bad.push('missing product link');
+                }
+              }
               const buttons = '.menu-toggle, .main-nav a, .btn';
               for (const el of document.querySelectorAll('a[data-offer], ' + buttons)) {
                 const r = el.getBoundingClientRect();
@@ -313,6 +327,13 @@ def check_without_js(site, page, total):
     page.locator('.main-nav a[href="/recommendations/"]').click()
     expect(page.locator("main [data-rec-item]").first).to_be_visible()
     expect(page.locator("main [data-rec-search]")).to_be_hidden()
+    page.locator(f'main [data-rec-item][href="{ALLERGIES}"]').click()
+    cards = page.locator("main .model-results .rec-product-card:visible")
+    expect(cards).to_have_count(2)
+    for card, rating in zip(cards.all(), ("277", "450"), strict=True):
+        expect(card.locator(".pick-note")).to_contain_text(rating)
+        expect(card.locator(".shop-button")).to_be_visible()
+        expect(card.locator(".photo-link")).to_have_attribute("href", card.locator(".shop-button").get_attribute("href"))
     page.goto(site.origin + PREFERENCES)
     expect(page.locator("[data-counts-options]")).to_be_hidden()
     assert len(site.events) == 1, "Unexpected extra click counts"

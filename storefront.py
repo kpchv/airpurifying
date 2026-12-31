@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from bs4 import BeautifulSoup
 import catalog
+import guide_picks
 from product_photos import CAPTIONS, CLOROX, KENMORE, PHOTOS, SEARCH_PHOTOS
 
 
@@ -142,7 +143,7 @@ def home(doc):
         card.decompose()
 
 
-def model_card(card, link, compact=False, eager=False):
+def model_card(card, link, compact=False, eager=False, note=None):
     key = link['data-offer']
     title = card.h3.extract()
     button = action(link)
@@ -154,8 +155,8 @@ def model_card(card, link, compact=False, eager=False):
     info.append(title)
     if key in catalog.BY_ID:
         info.append(area(key))
-        line = catalog.MODELS[catalog.BY_ID[key]][5].split('. ')[0]
-        info.append(html(f'<p class="pick-note">{escape(line)}.</p>'))
+        line = note or catalog.MODELS[catalog.BY_ID[key]][5].split('. ')[0] + '.'
+        info.append(html(f'<p class="pick-note">{escape(line)}</p>'))
     card.append(info)
     card.append(button)
 
@@ -254,8 +255,11 @@ def article(doc, path):
     remove(doc, 'figure.featured, .recommendation-links')
     header = doc.select_one('.content-header')
     if rec:
+        topic = guide_picks.PICKS.get(path)
         for i, card in enumerate(rec.select('.rec-product-card')):
-            model_card(card, card.select_one('a[data-offer]'), eager=i==0)
+            link = card.select_one('a[data-offer]')
+            note = topic[1][catalog.BY_ID[link['data-offer']]] if topic else None
+            model_card(card, link, eager=i==0, note=note)
         section = rec.parent
         remove(section, '.section-head,.section-intro')
     else:
@@ -274,7 +278,7 @@ def article(doc, path):
         parent.decompose()
     section['class'] = ['model-results']
     rec['class'] = ['shop-grid','count-'+str(len(rec.select('.shop-card')))]
-    if len(rec.select('.shop-card')) == 1 and header.select_one('.article-intro'):
+    if len(rec.select('.shop-card')) == 1 and header.select_one('.article-intro') and path not in guide_picks.PICKS:
         # The article title already identifies the product. Place the intro
         # alongside the photograph, ahead of the visible shopping action.
         card = rec.select_one('.shop-card')
@@ -293,11 +297,30 @@ def article(doc, path):
         header.insert_after(section.extract())
 
 
+def equipment(doc, path):
+    """Keep specialist equipment separate from the residential shopping links."""
+    title, items = guide_picks.EQUIPMENT[path]
+    remove(doc, 'figure.featured, .recommendation-links')
+    section = html(f'<section class="model-results" aria-labelledby="model-choices">'
+                   f'<h2 id="model-choices">{escape(title)}</h2>'
+                   f'<div class="shop-grid count-{len(items)}"></div></section>')
+    for model, note, url in items:
+        section.div.append(html(
+            f'<article class="shop-card rec-product-card"><div class="shop-copy">'
+            f'<h3>{escape(model)}</h3><p class="pick-note">{escape(note)}</p></div>'
+            f'<a class="section-link" href="{escape(url)}" aria-label="{escape(model)} specifications">'
+            'Manufacturer specifications →</a></article>'))
+    doc.select_one('.content-header').insert_after(section)
+
+
 def apply(doc, path):
     for tag, attr in [('link[rel=stylesheet]', 'href'), ('script[src="/assets/site.js"]','src')]:
         for el in doc.select(tag):
             if el[attr].startswith('/assets/'):
                 el[attr] += '?v=gallery3'
+    if path in guide_picks.EQUIPMENT:
+        equipment(doc, path)
+        return
     if not doc.select_one('a[data-offer]'):
         return
     doc.body['class'].append('with-offers')

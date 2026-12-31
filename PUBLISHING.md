@@ -18,6 +18,8 @@ Generate the checked-in export with `python3 build_site.py`, then run `python3 v
 
 The build imports content in `build_site.py`, applies edited material in `editorial.py`, curated models in `catalog.py`, publisher notices in `publisher.py` and navigation in `ui.py`. The postprocessor `publish_site.py` synchronizes metadata, search, sitemaps, feed and the Worker. Maintain these sources instead of editing exported pages or the generated Worker. Update the editorial revision date on substantive content releases and preserve unchanged publication dates. Verify a model’s US variant, listing ID, evidence and image rights before adding it. Keep the tag `homemag-20`. Hold unverified offers, including Medify MA-112.
 
+For new comparisons, add the exact page path to `guide_picks.PICKS` with a heading and a reason for each model. Use model keys from `catalog.MODELS`. Specialist comparisons with manufacturer links belong in `guide_picks.EQUIPMENT`. The site validator checks every recommendation guide and article for cards, and the browser checks verify visible destinations.
+
 ## Product photography
 
 Keep the photo order in `product_photos.py` and the Coway editorial photo sources in `coway-press.json`. Check the model, color, region and rights before adding a view. Keep the unmodified file in `assets/models/`. The two Coway launch galleries are served from this site and displayed by the separate announcements Worker. Keep the filenames in sync.

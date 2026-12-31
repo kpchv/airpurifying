@@ -4,6 +4,7 @@ The editorial catalog is keyed by the exact US ASIN already present in the
 export. Unknown records may be browsed, but never inherit a recommendation.
 """
 import re
+import guide_picks
 from listing_notes import NOTES as LISTING_NOTES
 from html import escape
 from urllib.parse import urlsplit
@@ -296,22 +297,29 @@ def catalog(doc):
 
 def recommendations(doc, route):
     section = doc.select_one(".recommendation-products,.article-related-products")
-    if section is None:
-        return
     slug = route.strip("/").removeprefix("hepa-air-purifiers-")
-    choices = SELECTIONS.get(slug, "").split()
+    topic = guide_picks.PICKS.get(route)
+    choices = topic[1] if topic else SELECTIONS.get(slug, "").split()
+    if not section and not choices:
+        return
     legacy_intro = doc.select_one(".recommendation-intro")
     if legacy_intro and legacy_intro.get_text(strip=True).startswith("Use-case focused picks"):
         legacy_intro.decompose()
     if not choices:
         section.decompose()
         return
-    section.h2.string = "Model specifications" if len(choices)==1 else "Compare models"
-    intro = section.select_one(".section-intro")
-    intro.string = ("Room areas use manufacturer figures at 4.8 air changes per hour (ACH). "
-                    "Open a model for its source and tradeoffs.")
+    # Curated selections are independent of whether the import found any products.
+    if section is None:
+        section = doc.new_tag("section", attrs={"class": "recommendation-products"})
+        doc.select_one(".content-header").insert_after(section)
+        put(section, '<div class="rec-product-grid"></div>')
     grid = section.select_one(".rec-product-grid")
     grid.clear()
+    if topic:
+        section["aria-labelledby"] = "model-choices"
+        heading = doc.new_tag("h2", id="model-choices")
+        heading.string = topic[0]
+        grid.insert_before(heading)
     put(grid, "".join(card(MODELS[key][0], True) for key in choices))
 
 

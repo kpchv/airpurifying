@@ -25,6 +25,8 @@ class Page(HTMLParser):
         self.robots = ""
         self.h1s = 0
         self.links = []
+        self.guide = False
+        self.model_cards = 0
         self.schema = []
         self.schema_text = None
         self.title = ""
@@ -33,6 +35,11 @@ class Page(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        classes = set(attrs.get("class", "").split())
+        if tag == "article" and classes & {"recommendation-page", "article-page"}:
+            self.guide = True
+        if classes & {"rec-product-card", "comparison-row"}:
+            self.model_cards += 1
         if tag == "link" and attrs.get("rel") == "canonical":
             self.canonicals.append(attrs.get("href", ""))
         if tag == "meta":
@@ -110,6 +117,7 @@ def validate(root):
     catalog_urls = {DOMAIN + "/products/" + p.parent.name + "/" for p in (root / "products").glob("*/index.html")}
     graph = {}
     product_count = affiliate_count = noindex_count = 0
+    guide_count = 0
     searches = 0
     direct_ids = set()
     catalog_ids, detail_ids = Counter(), Counter()
@@ -127,6 +135,10 @@ def validate(root):
         if 'data-offer=' in html and not (0 <= html.find("As an Amazon Associate I earn from qualifying purchases.") < html.index("data-offer=")):
             errors.append(f"Missing disclosure before offers: {path}")
         page = Page(html)
+        if page.guide:
+            guide_count += 1
+            if not page.model_cards:
+                errors.append(f"Missing product recommendations: {path}")
         if page.site_name != SITE_NAME or page.title.count(SITE_NAME) > 1:
             errors.append(f"Inconsistent site name or repeated title suffix: {path}")
         if path == "/":
@@ -240,7 +252,7 @@ def validate(root):
         print("FAILED:\n" + "\n".join(sorted(set(errors))))
         return 1
     print(f"PASS: {len(sitemap)} indexable canonical pages, {product_count} reachable product pages "
-          f"({noindex_count} noindex catalog entries), "
+          f"({noindex_count} noindex catalog entries), {guide_count} guides with model cards, "
           f"{affiliate_count} qualified affiliate links ({affiliate_count - searches} direct links to "
           f"{len(direct_ids)} distinct product IDs, {searches} searches); sitemaps, redirects, JSON-LD, "
           "internal links, search index, and search crawler access checked.")

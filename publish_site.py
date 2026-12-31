@@ -1,5 +1,6 @@
 """Publish reviewed content after the WordPress importer builds the source pages."""
 from collections import defaultdict
+from datetime import date
 from functools import lru_cache
 from html import escape
 import json
@@ -10,6 +11,7 @@ import xml.etree.ElementTree as ET
 from bs4 import BeautifulSoup
 from PIL import Image
 import catalog
+import guide_picks
 import storefront
 from product_photos import LAUNCHES
 import editorial
@@ -18,9 +20,18 @@ import ui
 
 HERE = Path(__file__).resolve().parent
 BASE = 'https://airpurify.ing'
-UPDATED = '2026-12-30'
+UPDATED = '2026-12-30T18:00:00+00:00'
 ICON = '/assets/uploads/2024/01/airpurifying-fav-icon.svg'
 GUIDE = '/air-purifier-buying-guide/'
+
+def revision_time(path):
+    if path in guide_picks.PICKS or path in guide_picks.EQUIPMENT:
+        return guide_picks.REVISED
+    return UPDATED
+
+def revision(path):
+    return revision_time(path).split('T')[0]
+
 # Only replace identified product placements with the matching product in the US catalog.
 # Unidentified short URLs are removed. A new search link must be explicitly labelled.
 SHORT_IDS = {
@@ -123,7 +134,17 @@ def pathways(doc, path):
             items.append(f'<a href="{escape(search_url(label))}">Find {escape(label)} on Amazon</a>')
         doc.select_one('main .prose').append(publisher.fragment(
             '<h2>Check current listings</h2><p>These links open Amazon search results. Match the exact model and filter bundle before ordering.</p><p class="buying-path">'+''.join(items)+'</p>'))
-    if doc.select_one('.recommendation-page') and not doc.select_one('.recommendation-products'):
+    if path in guide_picks.PICKS:
+        # Document the specification behind each recommendation alongside the guide's sources.
+        heading = doc.select_one('main .prose').find(['h2','h3'], string=re.compile('^Sources?$'))
+        sources = heading.find_next_sibling('ul')
+        heading.string = 'Sources'
+        for key in guide_picks.PICKS[path][1]:
+            _, name, _, _, url, *_ = catalog.MODELS[key]
+            if not sources.find('a', href=url):
+                sources.append(publisher.fragment(
+                    f'<li><a href="{escape(url)}">{escape(name)} specifications</a></li>'))
+    if doc.select_one('.recommendation-page') and not doc.select_one('.recommendation-products') and path not in guide_picks.EQUIPMENT:
         doc.select_one('.recommendation-page').append(publisher.fragment(
             f'<p class="buying-path"><a href="{GUIDE}#room-size">Estimate room airflow</a><a href="/products/">Compare room purifiers and replacement filters</a></p>'))
     if path=='/404.html':
@@ -262,7 +283,7 @@ def metadata(doc,path,info,updated):
                 schema.pop('mainEntity',None)
             if kind=='Article':
                 if updated:
-                    schema['dateModified']=UPDATED+'T18:00:00+00:00'
+                    schema['dateModified']=revision_time(path)
                 if photo:
                     schema['image']=BASE+photo['src']
                 else:
@@ -295,7 +316,7 @@ def publish_xml(root,docs,info,changed):
         if path not in listed:
             urlset.getroot().remove(el)
         elif path in changed:
-            el.find('{*}lastmod').text=UPDATED
+            el.find('{*}lastmod').text=revision(path)
     remaining={urlsplit(el.find('{*}loc').text).path for el in urlset.getroot()}
     assert listed==remaining,listed ^ remaining
     ET.register_namespace('','http://www.sitemaps.org/schemas/sitemap/0.9')
@@ -317,7 +338,7 @@ def publish_xml(root,docs,info,changed):
         path=urlsplit(item.find('{*}id').text).path
         item.find('{*}title').text,item.find('{*}summary').text=info[path]
         if path in changed:
-            item.find('{*}updated').text=UPDATED+'T18:00:00+00:00'
+            item.find('{*}updated').text=revision_time(path)
     feed.getroot().find('{*}updated').text=max(e.find('{*}updated').text for e in feed.findall('{*}entry'))
     feed.write(root/'articles/feed.xml',encoding='utf-8',xml_declaration=True)
     index=[]
@@ -385,15 +406,16 @@ def publish(root):
             changed.add(path)
         if doc.select_one('.article-tax'):
             doc.select_one('.article-tax').decompose()
+        stamp = date.fromisoformat(revision(path)).strftime('%B %d, %Y')
         meta=doc.select_one('.article-meta-line')
         if meta:
             spans=meta.select('span')
             if len(spans)>1:
                 spans[1].string=f'{max(1,round(len(text(doc.select_one(".prose")).split())/210))} min read'
             if path in changed:
-                meta.append(publisher.fragment('<span>Revised December 30, 2026</span>'))
+                meta.append(publisher.fragment(f'<span>Revised {stamp}</span>'))
         elif path in changed and doc.select_one('.content-header p.meta'):
-            doc.select_one('.content-header p.meta').string='Updated December 30, 2026'
+            doc.select_one('.content-header p.meta').string=f'Updated {stamp}'
     info={path:summary(doc,path) for path,doc in docs.items()}
     for path,doc in docs.items():
         metadata(doc,path,info,path in changed)
