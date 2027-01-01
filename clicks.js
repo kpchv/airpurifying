@@ -38,11 +38,15 @@
   function count(event) {
     if (!event.isTrusted || event.defaultPrevented || blocked()) return;
     if (event.button !== (event.type === 'auxclick' ? 1 : 0)) return;
-    const link = event.target.closest('a[data-offer][data-position]');
+    const link = event.target.closest('a[data-offer][data-position], #manufacturer-news a[data-news-key]');
     if (!link || link.hostname !== 'www.amazon.com') return;
+    const news = link.dataset.newsKey;
+    const surface = event.target.closest?.('img, picture') ? 'photo' : 'action';
+    const automation = navigator.webdriver === true;
     const choice = read();
     if (choice === 'deny' || (choice !== 'allow' && !document.body.hasAttribute('data-counts-default'))) return;
-    const payload = {page:location.pathname, product:link.dataset.offer, placement:link.dataset.position, choice};
+    const payload = {page:location.pathname, product:news || link.dataset.offer,
+      placement:news ? 'announcement' : link.dataset.position, choice, surface, automation};
     fetch('/events/affiliate', {
       method:'POST', credentials:'omit', referrerPolicy:'no-referrer', keepalive:true,
       headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)

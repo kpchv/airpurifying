@@ -25,6 +25,8 @@ ICON = '/assets/uploads/2024/01/airpurifying-fav-icon.svg'
 GUIDE = '/air-purifier-buying-guide/'
 
 def revision_time(path):
+    if path in ('/hepa-air-purifiers-for-commercial-use/', '/hepa-air-purifiers-with-activated-carbon-filters/'):
+        return '2027-01-01T01:00:00+00:00'
     if path in guide_picks.PICKS or path in guide_picks.EQUIPMENT:
         return guide_picks.REVISED
     return UPDATED
@@ -401,6 +403,24 @@ def publish(root):
         commerce(doc,path)
         publisher.apply(doc,path)
         storefront.apply(doc,path)
+        if path in ('/hepa-air-purifiers-for-commercial-use/', '/hepa-air-purifiers-with-activated-carbon-filters/'):
+            results = doc.select_one('.model-results')
+            results.insert_after(filter_panel())
+            if path.endswith('commercial-use/'):
+                doc.select_one('.recommendation-header').append(publisher.fragment("""
+<details class="guide-tools" data-supplement>
+<summary><strong>Estimate extra airflow for one room</strong></summary>
+<p>Use the additional air changes per hour (ACH) specified by your building team after accounting for existing ventilation. The values below are an example, not a workplace standard.</p>
+<div class="room-inputs" data-room-fields hidden>
+<label>Floor area (ft²)<input type="number" value="600" min="1" max="100000" step="any" required inputmode="decimal"></label>
+<label>Ceiling (ft)<input type="number" value="10" min="1" max="100" step="any" required inputmode="decimal"></label>
+<label>Extra ACH<input type="number" value="2" min="0" max="60" step="any" required inputmode="decimal"></label></div>
+<output aria-live="polite">600 ft² × 10 ft × 2 extra ACH ÷ 60 = 200 CFM.</output>
+<p>Compare the result with clean air delivery rates for the same particle and fan setting. Only combine units in the same room. <a href="#filter-cost">Compare annual filter costs</a> for one or more machines.</p>
+</details>"""))
+            else:
+                doc.select_one('.recommendation-header').append(publisher.fragment(
+                    '<p><a href="#filter-cost">Compare annual filter costs</a> before choosing a replacement schedule. Ask which carbon layer comes in the box and whether you can replace it separately.</p>'))
         images(root,doc)
         if doc.select_one('.recommendation-page,.review-article') or before!=text(doc.select_one('main .prose')):
             changed.add(path)

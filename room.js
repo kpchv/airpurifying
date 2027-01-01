@@ -46,3 +46,23 @@
   panel.addEventListener('input', show);
   show();
 })();
+
+(() => {
+  const panel = document.querySelector('[data-supplement]');
+  if (!panel) return;
+  const fields = [...panel.querySelectorAll('input')];
+  const output = panel.querySelector('output');
+  function show() {
+    if (fields.some(field => !field.validity.valid || !Number.isFinite(field.valueAsNumber))) {
+      output.textContent = 'Enter a positive floor area and ceiling height, and 0 to 60 additional air changes per hour.';
+      return;
+    }
+    const [area, height, changes] = fields.map(field => field.valueAsNumber);
+    const cfm = Math.ceil(area * height * changes / 60);
+    output.textContent = area + ' ft² × ' + height + ' ft × ' + changes +
+      ' extra ACH ÷ 60 → ' + cfm.toLocaleString('en-US') + ' CFM of additional clean air (rounded up).';
+  }
+  panel.querySelector('[data-room-fields]').hidden = false;
+  panel.addEventListener('input', show);
+  show();
+})();

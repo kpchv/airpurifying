@@ -315,7 +315,8 @@ def check_preferences(site, page):
         assert event.method == "POST" and event.resource_type == "fetch"
         assert not event.header_value("referer") and not event.header_value("cookie")
         assert event.post_data_json == dict(page="/products/", product=link.get_attribute("data-offer"),
-                                            placement=link.get_attribute("data-position"), choice="allow")
+                                            placement=link.get_attribute("data-position"), choice="allow",
+                                            surface="photo" if link.locator("img").count() else "action", automation=True)
 
 
 def check_without_js(site, page, total):

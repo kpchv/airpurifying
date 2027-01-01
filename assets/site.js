@@ -299,11 +299,15 @@
   function count(event) {
     if (!event.isTrusted || event.defaultPrevented || blocked()) return;
     if (event.button !== (event.type === 'auxclick' ? 1 : 0)) return;
-    const link = event.target.closest('a[data-offer][data-position]');
+    const link = event.target.closest('a[data-offer][data-position], #manufacturer-news a[data-news-key]');
     if (!link || link.hostname !== 'www.amazon.com') return;
+    const news = link.dataset.newsKey;
+    const surface = event.target.closest?.('img, picture') ? 'photo' : 'action';
+    const automation = navigator.webdriver === true;
     const choice = read();
     if (choice === 'deny' || (choice !== 'allow' && !document.body.hasAttribute('data-counts-default'))) return;
-    const payload = {page:location.pathname, product:link.dataset.offer, placement:link.dataset.position, choice};
+    const payload = {page:location.pathname, product:news || link.dataset.offer,
+      placement:news ? 'announcement' : link.dataset.position, choice, surface, automation};
     fetch('/events/affiliate', {
       method:'POST', credentials:'omit', referrerPolicy:'no-referrer', keepalive:true,
       headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
@@ -358,6 +362,26 @@
     output.textContent = usd.format(annual) + ' per year · ' + usd.format(annual / 12) + ' per month on average';
   };
   panel.querySelector('[data-filter-fields]').hidden = false;
+  panel.addEventListener('input', show);
+  show();
+})();
+
+(() => {
+  const panel = document.querySelector('[data-supplement]');
+  if (!panel) return;
+  const fields = [...panel.querySelectorAll('input')];
+  const output = panel.querySelector('output');
+  function show() {
+    if (fields.some(field => !field.validity.valid || !Number.isFinite(field.valueAsNumber))) {
+      output.textContent = 'Enter a positive floor area and ceiling height, and 0 to 60 additional air changes per hour.';
+      return;
+    }
+    const [area, height, changes] = fields.map(field => field.valueAsNumber);
+    const cfm = Math.ceil(area * height * changes / 60);
+    output.textContent = area + ' ft² × ' + height + ' ft × ' + changes +
+      ' extra ACH ÷ 60 → ' + cfm.toLocaleString('en-US') + ' CFM of additional clean air (rounded up).';
+  }
+  panel.querySelector('[data-room-fields]').hidden = false;
   panel.addEventListener('input', show);
   show();
 })();

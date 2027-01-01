@@ -317,7 +317,7 @@ def apply(doc, path):
     for tag, attr in [('link[rel=stylesheet]', 'href'), ('script[src="/assets/site.js"]','src')]:
         for el in doc.select(tag):
             if el[attr].startswith('/assets/'):
-                el[attr] += '?v=gallery3'
+                el[attr] += '?v=buyer1' if attr == 'src' else '?v=gallery3'
     if path in guide_picks.EQUIPMENT:
         equipment(doc, path)
         return
